@@ -1,0 +1,36 @@
+---
+import { fetchCharlotteWeather } from "../utils/weather.js";
+import { setServerIslandCache } from "../utils/serverIslandCache.ts";
+
+const weather = await fetchCharlotteWeather();
+setServerIslandCache(Astro.locals, 300, !weather.error);
+const weatherAppearance = /snow|ice|sleet/i.test(weather.condition)
+  ? "snow"
+  : /rain|drizzle|shower|thunder/i.test(weather.condition)
+    ? "rain"
+    : /clear|sunny/i.test(weather.condition)
+      ? "clear"
+      : "cloud";
+---
+
+<section
+  class="portfolio-tile portfolio-weather"
+  data-weather={weatherAppearance}
+  aria-labelledby="portfolio-weather-title"
+>
+  <span class="portfolio-weather-art" aria-hidden="true"></span>
+  <div class="portfolio-caption">
+    <strong id="portfolio-weather-title">Charlotte, NC</strong>
+    {
+      weather.temperature !== null && (
+        <span
+          class="portfolio-temperature"
+          aria-label={`${weather.temperature} degrees Fahrenheit`}
+        >
+          {weather.temperature}°
+        </span>
+      )
+    }
+    <span>{weather.condition}</span>
+  </div>
+</section>

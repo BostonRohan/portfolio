@@ -1,0 +1,120 @@
+---
+import { getFitnessData } from "../utils/fitness.ts";
+import { setServerIslandCache } from "../utils/serverIslandCache.ts";
+
+const fitnessData = await getFitnessData();
+setServerIslandCache(
+  Astro.locals,
+  15,
+  Boolean(fitnessData.workout || fitnessData.rings),
+);
+const easternDateKey = (value: Date): string =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(value);
+const todayDateKey = easternDateKey(new Date());
+const isToday = (timestamp: string | undefined): boolean => {
+  if (!timestamp) return false;
+  const value = new Date(timestamp);
+  return (
+    !Number.isNaN(value.getTime()) && easternDateKey(value) === todayDateKey
+  );
+};
+const latestWorkout = fitnessData.workout;
+const todaysWorkout = isToday(latestWorkout?.completedAt)
+  ? latestWorkout
+  : null;
+const fitnessRings = isToday(fitnessData.rings?.syncedAt)
+  ? fitnessData.rings
+  : null;
+const withUnit = (value: string | null, unit: string): string | null =>
+  value && /^\d+(?:\.\d+)?$/.test(value.trim())
+    ? `${value.trim()} ${unit}`
+    : value;
+const workoutDetails = todaysWorkout
+  ? [
+      withUnit(todaysWorkout.duration, "min"),
+      todaysWorkout.distance,
+      withUnit(todaysWorkout.activeEnergy, "kcal"),
+    ]
+      .filter(Boolean)
+      .join(" · ")
+  : "No workout synced today";
+---
+
+<section
+  class="portfolio-tile portfolio-today"
+  aria-labelledby="portfolio-fitness-title"
+>
+  <div class="portfolio-caption">
+    <h2 id="portfolio-fitness-title">Fitness</h2>
+    <span>{todaysWorkout?.workoutType || "No workout logged today"}</span>
+    {todaysWorkout && workoutDetails && <span>{workoutDetails}</span>}
+    {!fitnessRings && <span>Ring data unavailable</span>}
+  </div>
+  <svg
+    class="portfolio-ring-chart"
+    viewBox="0 0 120 120"
+    aria-label="Apple Watch activity rings"
+  >
+    {
+      [
+        {
+          label: "Move",
+          value: fitnessRings?.move,
+          radius: 49,
+          color: "#ff5278",
+        },
+        {
+          label: "Exercise",
+          value: fitnessRings?.exercise,
+          radius: 37,
+          color: "#b7ee58",
+        },
+        {
+          label: "Stand",
+          value: fitnessRings?.stand,
+          radius: 25,
+          color: "#58e1e5",
+        },
+      ].map(({ label, value, radius, color }) => {
+        const detail =
+          value === undefined ? `${label}: unavailable` : `${label}: ${value}%`;
+        return (
+          <g
+            class="portfolio-ring"
+            style={`--ring-color:${color};--progress:${Math.max(0, Math.min(value ?? 0, 100))}`}
+          >
+            <circle
+              class="portfolio-ring-track"
+              cx="60"
+              cy="60"
+              r={radius}
+              tabindex="0"
+              aria-label={detail}
+            >
+              <title>{detail}</title>
+            </circle>
+            <circle
+              class="portfolio-ring-progress"
+              cx="60"
+              cy="60"
+              r={radius}
+              pathLength="100"
+              aria-hidden="true"
+            />
+            <text x="60" y="63" aria-hidden="true">
+              {value === undefined ? "—" : `${value}%`}
+            </text>
+          </g>
+        );
+      })
+    }
+  </svg>
+  <small class="portfolio-fitness-note"
+    >subject to when I'm wearing my watch*</small
+  >
+</section>

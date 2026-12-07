@@ -1,0 +1,83 @@
+---
+import { musicProfile } from "../data/music.js";
+import { fetchLastfmData } from "../utils/lastfm.js";
+import { setServerIslandCache } from "../utils/serverIslandCache.ts";
+
+const lastfmData = await fetchLastfmData({
+  apiKey: import.meta.env.LASTFM_API_KEY,
+  username: import.meta.env.LASTFM_USERNAME || musicProfile.lastfmUsername,
+  recentTrackLimit: 1,
+  topArtistLimit: 3,
+  topAlbumLimit: 3,
+});
+setServerIslandCache(Astro.locals, 300, !lastfmData.error);
+const initialTrack = lastfmData.recentTracks.find((track) => track.name);
+const initialListeningMode = initialTrack?.nowPlaying
+  ? "Now playing"
+  : initialTrack
+    ? "Last played"
+    : "";
+const initialListeningLabel = initialTrack
+  ? [initialTrack.name, initialTrack.artist].filter(Boolean).join(" — ")
+  : "Listening history unavailable";
+const currentAlbum = lastfmData.topAlbums[0];
+---
+
+<button
+  type="button"
+  class="portfolio-tile portfolio-media portfolio-music"
+  data-portfolio-open="listening"
+  aria-haspopup="dialog"
+>
+  <span class="portfolio-record" aria-hidden="true"></span>
+  <span class="portfolio-caption">
+    <strong>Listening</strong>
+    <span class="portfolio-listening">
+      <span data-listening-mode hidden={!initialListeningMode}
+        >{initialListeningMode}</span
+      >
+      <span data-live-listening aria-live="polite">{initialListeningLabel}</span
+      >
+    </span>
+    <small class="portfolio-listening-note">Desktop listening only</small>
+  </span>
+  <span class="portfolio-open" aria-hidden="true">+</span>
+</button>
+
+<dialog
+  class="portfolio-detail"
+  id="listening"
+  aria-labelledby="listening-title"
+>
+  <form method="dialog" class="portfolio-close">
+    <button aria-label="Close Listening" autofocus>×</button>
+  </form>
+  <section aria-labelledby="listening-title">
+    <div class="index-section-heading">
+      <h2 id="listening-title">Listening</h2>
+    </div>
+    <div class="portfolio-media-rows">
+      <div class="portfolio-media-row">
+        <h3 data-listening-mode>
+          {initialListeningMode || "Recent activity"}
+        </h3>
+        <p data-live-listening aria-live="polite">
+          {initialListeningLabel}
+        </p>
+        <a href={musicProfile.lastfmUrl} target="_blank" rel="noreferrer"
+          >Last.fm <span aria-hidden="true">↗</span></a
+        >
+      </div>
+      {
+        currentAlbum && (
+          <div class="portfolio-media-row">
+            <h3>Top album</h3>
+            <p>
+              {currentAlbum.name} · {currentAlbum.artist}
+            </p>
+          </div>
+        )
+      }
+    </div>
+  </section>
+</dialog>

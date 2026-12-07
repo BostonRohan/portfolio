@@ -4,14 +4,11 @@ import { Icon } from "astro-icon/components";
 
 import Layout from "../layouts/Layout.astro";
 import Cal from "../components/react/Cal.tsx";
-import { fetchLastfmData } from "../utils/lastfm.js";
-import { fetchAnilistData } from "../utils/anilist.js";
-import { fetchLetterboxdActivity } from "../utils/letterboxd.js";
-import { fetchCharlotteWeather } from "../utils/weather.js";
-import { getFitnessData } from "../utils/fitness.ts";
-import { getAiActivity } from "../utils/aiActivity.ts";
-import { getArchivedAiActivityDays } from "../utils/wrappedArchive.ts";
-import { musicProfile } from "../data/music.js";
+import HomepageFitness from "../components/HomepageFitness.astro";
+import HomepageWeather from "../components/HomepageWeather.astro";
+import HomepageAiActivity from "../components/HomepageAiActivity.astro";
+import HomepageWatching from "../components/HomepageWatching.astro";
+import HomepageMusic from "../components/HomepageMusic.astro";
 import { experienceJobs, otherExperience } from "../data/portfolio.js";
 import bostonHeadshot from "../assets/boston_headshot.jpg";
 import grandmaPhoto from "../assets/grandma.webp";
@@ -25,251 +22,6 @@ Astro.response.headers.set(
   "public, max-age=0, s-maxage=300, stale-while-revalidate=120",
 );
 
-const proxyMediaImage = (url: string): string =>
-  `/api/media-image?url=${encodeURIComponent(url)}`;
-const easternDateKey = (value: Date): string =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/New_York",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(value);
-const todayDateKey = easternDateKey(new Date());
-const aiGraphToday = new Date(`${todayDateKey}T12:00:00Z`);
-const aiGraphStart = new Date(aiGraphToday);
-aiGraphStart.setUTCDate(
-  aiGraphToday.getUTCDate() - (77 + aiGraphToday.getUTCDay()),
-);
-
-const [
-  lastfmData,
-  anilistData,
-  letterboxdData,
-  weather,
-  fitnessData,
-  aiActivityData,
-  archivedAiDays,
-] = await Promise.all([
-  Astro.locals.homepageDiagnostics!.measure("lastfm", () =>
-    fetchLastfmData({
-      apiKey: import.meta.env.LASTFM_API_KEY,
-      username: import.meta.env.LASTFM_USERNAME || musicProfile.lastfmUsername,
-      recentTrackLimit: 0,
-      topArtistLimit: 3,
-      topAlbumLimit: 3,
-    }),
-  ),
-  Astro.locals.homepageDiagnostics!.measure("anilist", () =>
-    fetchAnilistData(import.meta.env.ANILIST_USERNAME || "bosston"),
-  ),
-  Astro.locals.homepageDiagnostics!.measure("letterboxd", () =>
-    fetchLetterboxdActivity({
-      username: import.meta.env.LETTERBOXD_USERNAME,
-    }),
-  ),
-  Astro.locals.homepageDiagnostics!.measure("weather", fetchCharlotteWeather),
-  Astro.locals.homepageDiagnostics!.measure("fitness-cache", getFitnessData),
-  Astro.locals.homepageDiagnostics!.measure("ai-activity-cache", getAiActivity),
-  Astro.locals.homepageDiagnostics!.measure("ai-archive", () =>
-    getArchivedAiActivityDays(
-      aiGraphStart.toISOString().slice(0, 10),
-      todayDateKey,
-    ),
-  ),
-]);
-Astro.locals.homepageDiagnostics!.mark("data-ready");
-
-const latestWorkout = fitnessData.workout;
-const isToday = (timestamp: string | undefined): boolean => {
-  if (!timestamp) return false;
-
-  const value = new Date(timestamp);
-  return (
-    !Number.isNaN(value.getTime()) &&
-    easternDateKey(value) === easternDateKey(new Date())
-  );
-};
-const todaysWorkout = isToday(latestWorkout?.completedAt)
-  ? latestWorkout
-  : null;
-const fitnessRings = isToday(fitnessData.rings?.syncedAt)
-  ? fitnessData.rings
-  : null;
-const withUnit = (value: string | null, unit: string): string | null =>
-  value && /^\d+(?:\.\d+)?$/.test(value.trim())
-    ? `${value.trim()} ${unit}`
-    : value;
-const workoutDetails = todaysWorkout
-  ? [
-      withUnit(todaysWorkout.duration, "min"),
-      todaysWorkout.distance,
-      withUnit(todaysWorkout.activeEnergy, "kcal"),
-    ]
-      .filter(Boolean)
-      .join(" · ")
-  : "No workout logged today";
-const weatherAppearance = /snow|ice|sleet/i.test(weather.condition)
-  ? "snow"
-  : /rain|drizzle|shower|thunder/i.test(weather.condition)
-    ? "rain"
-    : /clear|sunny/i.test(weather.condition)
-      ? "clear"
-      : "cloud";
-const latestAnime = anilistData.recentActivity;
-const latestFilm = letterboxdData.entry;
-const initialTrack = lastfmData.recentTracks.find((track) => track.name);
-const initialListeningMode = initialTrack?.nowPlaying
-  ? "Now playing"
-  : initialTrack
-    ? "Last played"
-    : "";
-const initialListeningLabel = initialTrack
-  ? [initialTrack.name, initialTrack.artist].filter(Boolean).join(" — ")
-  : "Listening history unavailable";
-const currentAlbum = lastfmData.topAlbums[0];
-const latestWatch = [latestAnime, latestFilm]
-  .filter(Boolean)
-  .sort((a, b) => b.updatedAt - a.updatedAt)[0];
-const watchRows = [
-  {
-    label: "Anime",
-    source: "AniList",
-    title: latestAnime?.title,
-    url: latestAnime?.url || "https://anilist.co/user/bosston/animelist",
-  },
-  {
-    label: "Films",
-    source: "Letterboxd",
-    title: latestFilm?.title,
-    url: latestFilm?.url,
-  },
-];
-const isAiPreview =
-  import.meta.env.DEV && Astro.url.searchParams.get("ai-preview") === "1";
-const hasAiToday = isAiPreview || aiActivityData?.date === todayDateKey;
-const aiToday = isAiPreview
-  ? { codex: 4, claude: 2, toolCalls: 32 }
-  : aiActivityData?.date === todayDateKey
-    ? {
-        codex: aiActivityData.providers.codex.sessions,
-        claude: aiActivityData.providers.claude.sessions,
-        toolCalls:
-          aiActivityData.providers.codex.toolCalls +
-          aiActivityData.providers.claude.toolCalls,
-      }
-    : { codex: 0, claude: 0, toolCalls: 0 };
-const aiSessionCount = aiToday.codex + aiToday.claude;
-const aiToolCount = aiToday.toolCalls;
-const aiHistory = new Map<string, { sessions: number; toolCalls: number }>();
-if (isAiPreview) {
-  for (let index = 0; index < 84; index += 1) {
-    const date = new Date(`${todayDateKey}T12:00:00Z`);
-    date.setUTCDate(date.getUTCDate() - (83 - index));
-    const sessions =
-      index === 83 || (index % 7 !== 1 && index % 7 !== 4 && index % 11 !== 0)
-        ? 1 + (index % 6)
-        : 0;
-    aiHistory.set(date.toISOString().slice(0, 10), {
-      sessions,
-      toolCalls: sessions * 4,
-    });
-  }
-} else {
-  for (const day of aiActivityData?.history ?? []) {
-    aiHistory.set(day.date, day);
-  }
-  for (const day of archivedAiDays ?? []) {
-    aiHistory.set(day.date, day);
-  }
-}
-if (hasAiToday) {
-  aiHistory.set(todayDateKey, {
-    sessions: aiSessionCount,
-    toolCalls: aiToolCount,
-  });
-}
-const aiGraphDays = Array.from({ length: 84 }, (_, index) => {
-  const date = new Date(aiGraphStart);
-  date.setUTCDate(aiGraphStart.getUTCDate() + index);
-  const dateKey = date.toISOString().slice(0, 10);
-  const isKnown = aiHistory.has(dateKey);
-  const activity = aiHistory.get(dateKey);
-  const sessions = activity?.sessions ?? 0;
-  const toolCalls = activity?.toolCalls ?? 0;
-  return {
-    dateKey,
-    label: new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      day: "numeric",
-      timeZone: "UTC",
-    }).format(date),
-    sessions,
-    toolCalls,
-    isFuture: dateKey > todayDateKey,
-    isKnown,
-    level:
-      toolCalls === 0
-        ? 0
-        : toolCalls <= 25
-          ? 1
-          : toolCalls <= 100
-            ? 2
-            : toolCalls <= 300
-              ? 3
-              : 4,
-  };
-});
-const selectedAiDay = aiGraphDays.findLast(
-  (day) => !day.isFuture && day.isKnown,
-);
-const aiMonths = aiGraphDays
-  .filter((_, index) => index % 7 === 0)
-  .map((day, index, weeks) => {
-    const month = day.label.split(" ")[0];
-    return {
-      column: index + 1,
-      label:
-        index === 0 || month !== weeks[index - 1].label.split(" ")[0]
-          ? month
-          : "",
-    };
-  });
-const aiTrackedDays = aiGraphDays.filter(
-  (day) => !day.isFuture && day.isKnown,
-).length;
-const hasAiHistory = aiTrackedDays > 0;
-const aiActiveDays = aiGraphDays.filter(
-  (day) => !day.isFuture && day.sessions > 0,
-).length;
-const aiActivityInWindow = (
-  startOffset: number,
-): { activeDays: number; trackedDays: number } => {
-  const days = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(aiGraphToday);
-    date.setUTCDate(aiGraphToday.getUTCDate() - (startOffset + index));
-    return aiHistory.get(date.toISOString().slice(0, 10))?.sessions;
-  });
-  return {
-    activeDays: days.filter(
-      (sessions) => sessions !== undefined && sessions > 0,
-    ).length,
-    trackedDays: days.filter((sessions) => sessions !== undefined).length,
-  };
-};
-const aiRecentActivity = aiActivityInWindow(0);
-const aiPreviousActivity = aiActivityInWindow(7);
-const aiWindowLabel = ({
-  activeDays,
-  trackedDays,
-}: {
-  activeDays: number;
-  trackedDays: number;
-}): string =>
-  trackedDays === 0
-    ? "unavailable"
-    : trackedDays === 7
-      ? `${activeDays} of 7`
-      : `${activeDays} of ${trackedDays} tracked`;
 const initialSeason = (() => {
   const month = new Date().getMonth() + 1;
   if (month >= 3 && month <= 5) return "spring";
@@ -389,103 +141,29 @@ const initialSeason = (() => {
         />
       </section>
 
-      <section
-        class="portfolio-tile portfolio-today"
-        aria-labelledby="portfolio-fitness-title"
-      >
-        <div class="portfolio-caption">
-          <h2 id="portfolio-fitness-title">Fitness</h2>
-          <span>{todaysWorkout?.workoutType || "No workout logged today"}</span>
-          {todaysWorkout && workoutDetails && <span>{workoutDetails}</span>}
-          {!fitnessRings && <span>Ring data unavailable</span>}
+      <HomepageFitness server:defer>
+        <div
+          slot="fallback"
+          class="portfolio-tile portfolio-today"
+          aria-busy="true"
+        >
+          <div class="portfolio-caption">
+            <strong>Fitness</strong><span>Checking workout and rings…</span>
+          </div>
         </div>
-        <svg
-          class="portfolio-ring-chart"
-          viewBox="0 0 120 120"
-          aria-label="Apple Watch activity rings"
-        >
-          {
-            [
-              {
-                label: "Move",
-                value: fitnessRings?.move,
-                radius: 49,
-                color: "#ff5278",
-              },
-              {
-                label: "Exercise",
-                value: fitnessRings?.exercise,
-                radius: 37,
-                color: "#b7ee58",
-              },
-              {
-                label: "Stand",
-                value: fitnessRings?.stand,
-                radius: 25,
-                color: "#58e1e5",
-              },
-            ].map(({ label, value, radius, color }) => {
-              const detail =
-                value === undefined
-                  ? `${label}: unavailable`
-                  : `${label}: ${value}%`;
-              return (
-                <g
-                  class="portfolio-ring"
-                  style={`--ring-color:${color};--progress:${Math.max(0, Math.min(value ?? 0, 100))}`}
-                >
-                  <circle
-                    class="portfolio-ring-track"
-                    cx="60"
-                    cy="60"
-                    r={radius}
-                    tabindex="0"
-                    aria-label={detail}
-                  >
-                    <title>{detail}</title>
-                  </circle>
-                  <circle
-                    class="portfolio-ring-progress"
-                    cx="60"
-                    cy="60"
-                    r={radius}
-                    pathLength="100"
-                    aria-hidden="true"
-                  />
-                  <text x="60" y="63" aria-hidden="true">
-                    {value === undefined ? "—" : `${value}%`}
-                  </text>
-                </g>
-              );
-            })
-          }
-        </svg>
-        <small class="portfolio-fitness-note"
-          >subject to when I'm wearing my watch*</small
-        >
-      </section>
+      </HomepageFitness>
 
-      <section
-        class="portfolio-tile portfolio-weather"
-        data-weather={weatherAppearance}
-        aria-labelledby="portfolio-weather-title"
-      >
-        <span class="portfolio-weather-art" aria-hidden="true"></span>
-        <div class="portfolio-caption">
-          <strong id="portfolio-weather-title">Charlotte, NC</strong>
-          {
-            weather.temperature !== null && (
-              <span
-                class="portfolio-temperature"
-                aria-label={`${weather.temperature} degrees Fahrenheit`}
-              >
-                {weather.temperature}°
-              </span>
-            )
-          }
-          <span>{weather.condition}</span>
+      <HomepageWeather server:defer>
+        <div
+          slot="fallback"
+          class="portfolio-tile portfolio-weather"
+          aria-busy="true"
+        >
+          <div class="portfolio-caption">
+            <strong>Charlotte, NC</strong><span>Checking weather…</span>
+          </div>
         </div>
-      </section>
+      </HomepageWeather>
 
       <section
         class="portfolio-tile portfolio-projects"
@@ -546,66 +224,17 @@ const initialSeason = (() => {
         <span class="portfolio-open" aria-hidden="true">+</span>
       </button>
 
-      <section
-        class="portfolio-tile portfolio-ai"
-        aria-labelledby="portfolio-ai-title"
-      >
-        <div class="portfolio-caption">
-          <h2 id="portfolio-ai-title">AI activity</h2>
-          <span
-            >{
-              hasAiHistory
-                ? `${aiActiveDays} active days · ${aiTrackedDays} tracked`
-                : "History unavailable"
-            }{isAiPreview ? " · Sample" : ""}</span
-          >
-        </div>
+      <HomepageAiActivity server:defer>
         <div
-          class="portfolio-ai-scroll"
-          tabindex="0"
-          role="region"
-          aria-label="Scrollable 12-week AI activity grid"
+          slot="fallback"
+          class="portfolio-tile portfolio-ai"
+          aria-busy="true"
         >
-          <span class="index-ai-grid">
-            {
-              aiGraphDays.map((day) => {
-                const label = day.isKnown
-                  ? `${day.label}: ${day.sessions} ${day.sessions === 1 ? "session" : "sessions"}, ${day.toolCalls} ${day.toolCalls === 1 ? "tool call" : "tool calls"}`
-                  : `${day.label}: history unavailable`;
-                return (
-                  <i
-                    data-level={day.level}
-                    data-future={day.isFuture ? "true" : undefined}
-                    data-unknown={
-                      !day.isFuture && !day.isKnown ? "true" : undefined
-                    }
-                    data-ai-day={day.isFuture ? undefined : label}
-                    aria-hidden="true"
-                  />
-                );
-              })
-            }
-          </span>
+          <div class="portfolio-caption">
+            <strong>AI activity</strong><span>Loading activity…</span>
+          </div>
         </div>
-        <button
-          type="button"
-          class="portfolio-project-playback portfolio-ai-playback"
-          data-ai-playback
-          aria-label="Pause AI activity animation"
-          hidden
-        >
-          <span aria-hidden="true">Ⅱ</span>
-        </button>
-        <span class="portfolio-ai-tooltip" aria-hidden="true" hidden></span>
-        <button
-          type="button"
-          class="portfolio-open"
-          data-portfolio-open="ai-activity"
-          aria-controls="ai-activity"
-          aria-label="Open AI activity details"
-          aria-haspopup="dialog">+</button
-        >
-      </section>
+      </HomepageAiActivity>
 
       <button
         type="button"
@@ -641,49 +270,29 @@ const initialSeason = (() => {
         <span class="portfolio-open" aria-hidden="true">+</span>
       </button>
 
-      <button
-        type="button"
-        class="portfolio-tile portfolio-media portfolio-watching"
-        data-portfolio-open="off-the-clock"
-        aria-haspopup="dialog"
-      >
-        {
-          latestWatch?.coverImage && (
-            <img
-              class="portfolio-art"
-              src={proxyMediaImage(latestWatch.coverImage)}
-              alt=""
-            />
-          )
-        }
-        <span class="portfolio-caption"
-          ><strong>Watching</strong><span
-            >{latestWatch?.title || "Anime & films"}</span
-          ></span
+      <HomepageWatching server:defer>
+        <div
+          slot="fallback"
+          class="portfolio-tile portfolio-media portfolio-watching"
+          aria-busy="true"
         >
-        <span class="portfolio-open" aria-hidden="true">+</span>
-      </button>
+          <div class="portfolio-caption">
+            <strong>Watching</strong><span>Loading anime and films…</span>
+          </div>
+        </div>
+      </HomepageWatching>
 
-      <button
-        type="button"
-        class="portfolio-tile portfolio-media portfolio-music"
-        data-portfolio-open="listening"
-        aria-haspopup="dialog"
-      >
-        <span class="portfolio-record" aria-hidden="true"></span>
-        <span class="portfolio-caption">
-          <strong>Listening</strong>
-          <span class="portfolio-listening">
-            <span data-listening-mode hidden={!initialListeningMode}
-              >{initialListeningMode}</span
-            >
-            <span data-live-listening aria-live="polite"
-              >{initialListeningLabel}</span
-            >
-          </span>
-        </span>
-        <span class="portfolio-open" aria-hidden="true">+</span>
-      </button>
+      <HomepageMusic server:defer>
+        <div
+          slot="fallback"
+          class="portfolio-tile portfolio-media portfolio-music"
+          aria-busy="true"
+        >
+          <div class="portfolio-caption">
+            <strong>Listening</strong><span>Checking listening history…</span>
+          </div>
+        </div>
+      </HomepageMusic>
 
       <button
         type="button"
@@ -713,164 +322,6 @@ const initialSeason = (() => {
         <span class="portfolio-open" aria-hidden="true">+</span>
       </button>
     </div>
-
-    <dialog
-      class="portfolio-detail portfolio-ai-detail"
-      id="ai-activity"
-      aria-labelledby="ai-activity-title"
-    >
-      <form method="dialog" class="portfolio-close">
-        <button aria-label="Close AI Activity" autofocus>×</button>
-      </form>
-      <section aria-labelledby="ai-activity-title">
-        <div class="index-section-heading">
-          <h2 id="ai-activity-title">AI activity</h2>
-          {isAiPreview && <p>Sample data</p>}
-        </div>
-        <section class="portfolio-ai-today" aria-labelledby="ai-today-title">
-          <h3 id="ai-today-title">Today</h3>
-          {
-            hasAiToday ? (
-              <dl class="portfolio-ai-totals">
-                <div>
-                  <>
-                    <dt>Sessions</dt>
-                    <dd>{aiSessionCount}</dd>
-                  </>
-                </div>
-                <div>
-                  <>
-                    <dt>Tool calls</dt>
-                    <dd>{aiToolCount}</dd>
-                  </>
-                </div>
-                <div>
-                  <>
-                    <dt>Sessions by assistant</dt>
-                    <dd class="portfolio-ai-assistants">
-                      Codex <strong>{aiToday.codex}</strong>{" "}
-                      <span aria-hidden="true">·</span> Claude{" "}
-                      <strong>{aiToday.claude}</strong>
-                    </dd>
-                  </>
-                </div>
-              </dl>
-            ) : (
-              <p>Today’s assistant totals are unavailable.</p>
-            )
-          }
-        </section>
-        <section
-          class="portfolio-ai-history-detail"
-          aria-labelledby="ai-history-title"
-        >
-          <h3 id="ai-history-title">Past 12 weeks</h3>
-          {
-            hasAiHistory && selectedAiDay ? (
-              <>
-                <p class="portfolio-ai-history-summary">
-                  {aiActiveDays} active days out of {aiTrackedDays} tracked
-                </p>
-                <p class="portfolio-ai-hint" id="ai-history-hint">
-                  Select a day to see its sessions and tool calls.
-                </p>
-                <div class="portfolio-ai-months" aria-hidden="true">
-                  {aiMonths
-                    .filter(({ label }) => label)
-                    .map(({ label, column }) => (
-                      <span style={`grid-column: ${column} / span 2`}>
-                        {label}
-                      </span>
-                    ))}
-                </div>
-                <div
-                  class="index-ai-grid portfolio-ai-detail-grid"
-                  role="group"
-                  aria-label="Daily activity"
-                  aria-describedby="ai-history-hint"
-                  data-ai-calendar
-                >
-                  {aiGraphDays.map((day) =>
-                    day.isFuture ? (
-                      <span aria-hidden="true" />
-                    ) : (
-                      <button
-                        type="button"
-                        data-ai-calendar-day
-                        data-date={day.label}
-                        data-sessions={day.isKnown ? day.sessions : undefined}
-                        data-calls={day.isKnown ? day.toolCalls : undefined}
-                        tabindex={
-                          day.dateKey === selectedAiDay.dateKey ? 0 : -1
-                        }
-                        aria-pressed={day.dateKey === selectedAiDay.dateKey}
-                        aria-label={
-                          day.isKnown
-                            ? `${day.label}: ${day.sessions} ${day.sessions === 1 ? "session" : "sessions"}, ${day.toolCalls} tool calls`
-                            : `${day.label}: no data`
-                        }
-                      >
-                        <i
-                          data-level={day.level}
-                          data-unknown={!day.isKnown ? "true" : undefined}
-                          aria-hidden="true"
-                        />
-                      </button>
-                    ),
-                  )}
-                </div>
-                <div class="portfolio-ai-legend">
-                  <span>
-                    <i class="portfolio-ai-no-data" aria-hidden="true" /> No
-                    data
-                  </span>
-                  <span>
-                    Tool calls{" "}
-                    <span
-                      class="index-ai-grid portfolio-ai-legend-scale"
-                      aria-hidden="true"
-                    >
-                      {[0, 1, 2, 3, 4].map((level) => (
-                        <i data-level={level} />
-                      ))}
-                    </span>{" "}
-                    More
-                  </span>
-                </div>
-                <output
-                  class="portfolio-ai-day-detail"
-                  data-ai-day-detail
-                  aria-live="polite"
-                >
-                  <strong data-ai-detail-date>{selectedAiDay.label}</strong>
-                  <span data-ai-detail-count>
-                    {selectedAiDay.sessions}{" "}
-                    {selectedAiDay.sessions === 1 ? "session" : "sessions"} ·{" "}
-                    {selectedAiDay.toolCalls} tool calls
-                  </span>
-                </output>
-                <dl class="portfolio-ai-comparison">
-                  <div>
-                    <>
-                      <dt>Past 7 days</dt>
-                      <dd>{aiWindowLabel(aiRecentActivity)}</dd>
-                    </>
-                  </div>
-                  <div>
-                    <>
-                      <dt>Previous 7 days</dt>
-                      <dd>{aiWindowLabel(aiPreviousActivity)}</dd>
-                    </>
-                  </div>
-                </dl>
-              </>
-            ) : (
-              <p>No activity history is available yet.</p>
-            )
-          }
-        </section>
-      </section>
-    </dialog>
 
     <dialog
       class="portfolio-detail"
@@ -1063,7 +514,7 @@ const initialSeason = (() => {
               >present, every day</small
             >
           </a>
-          <div class="index-life-card">
+          <div class="index-life-card index-life-card-mikey">
             <div class="index-life-media" data-life-image>
               <Image
                 src={mikeyPhoto}
@@ -1097,7 +548,9 @@ const initialSeason = (() => {
           <h2 id="remembrance-title">In remembrance</h2>
         </div>
         <div class="index-life-grid index-life-grid-visual">
-          <div class="index-life-card index-life-card-remembered">
+          <div
+            class="index-life-card index-life-card-remembered index-life-card-grandma"
+          >
             <div class="index-life-media" data-life-image>
               <Image
                 src={grandmaPhoto}
@@ -1115,7 +568,9 @@ const initialSeason = (() => {
               >in loving memory <Icon name="dove" aria-hidden="true" /></span
             ><strong>Grandma</strong><small>always</small>
           </div>
-          <div class="index-life-card index-life-card-remembered">
+          <div
+            class="index-life-card index-life-card-remembered index-life-card-sasha"
+          >
             <div class="index-life-media" data-life-image>
               <Image
                 src={sashaPhoto}
@@ -1133,76 +588,6 @@ const initialSeason = (() => {
               >in loving memory <Icon name="dove" aria-hidden="true" /></span
             ><strong>Sasha</strong><small>always</small>
           </div>
-        </div>
-      </section>
-    </dialog>
-
-    <dialog
-      class="portfolio-detail"
-      id="listening"
-      aria-labelledby="listening-title"
-    >
-      <form method="dialog" class="portfolio-close">
-        <button aria-label="Close Listening" autofocus>×</button>
-      </form>
-      <section aria-labelledby="listening-title">
-        <div class="index-section-heading">
-          <h2 id="listening-title">Listening</h2>
-        </div>
-        <div class="portfolio-media-rows">
-          <div class="portfolio-media-row">
-            <h3 data-listening-mode>
-              {initialListeningMode || "Recent activity"}
-            </h3>
-            <p data-live-listening aria-live="polite">
-              {initialListeningLabel}
-            </p>
-            <a href={musicProfile.lastfmUrl} target="_blank" rel="noreferrer"
-              >Last.fm <span aria-hidden="true">↗</span></a
-            >
-          </div>
-          {
-            currentAlbum && (
-              <div class="portfolio-media-row">
-                <h3>Top album</h3>
-                <p>
-                  {currentAlbum.name} · {currentAlbum.artist}
-                </p>
-              </div>
-            )
-          }
-        </div>
-      </section>
-    </dialog>
-
-    <dialog
-      class="portfolio-detail"
-      id="off-the-clock"
-      aria-labelledby="off-the-clock-title"
-    >
-      <form method="dialog" class="portfolio-close">
-        <button aria-label="Close Watching" autofocus>×</button>
-      </form>
-      <section aria-labelledby="off-the-clock-title">
-        <div class="index-section-heading">
-          <h2 id="off-the-clock-title">Watching</h2>
-        </div>
-        <div class="portfolio-media-rows">
-          {
-            watchRows.map(({ label, source, title, url }) => (
-              <div class="portfolio-media-row">
-                <h3>{label}</h3>
-                <p>{title || "No activity available"}</p>
-                {url ? (
-                  <a href={url} target="_blank" rel="noreferrer">
-                    {source} <span aria-hidden="true">↗</span>
-                  </a>
-                ) : (
-                  <span>{source}</span>
-                )}
-              </div>
-            ))
-          }
         </div>
       </section>
     </dialog>
@@ -1293,260 +678,267 @@ const initialSeason = (() => {
     </dialog>
   </main>
   <script is:inline>
-    document.querySelectorAll(".portfolio-ring-track").forEach((ring) => {
-      ring.addEventListener("click", () => ring.focus());
+    document.addEventListener("click", (event) => {
+      event.target.closest(".portfolio-ring-track")?.focus();
     });
 
-    const aiCanvas = document.querySelector(".portfolio-ai-scroll");
-    const aiPlayback = document.querySelector("[data-ai-playback]");
-    if (aiCanvas && aiPlayback) {
-      const tooltip = aiCanvas.parentElement.querySelector(
-        ".portfolio-ai-tooltip",
-      );
-      const days = [...aiCanvas.querySelectorAll("[data-ai-day]")];
-      let activeDay = -1;
-      function showAiDay(day) {
-        tooltip.textContent = day?.dataset.aiDay ?? "";
-        tooltip.hidden = !day;
-        aiCanvas.setAttribute(
-          "aria-label",
-          day
-            ? `12-week AI activity grid, ${day.dataset.aiDay}`
-            : "Scrollable 12-week AI activity grid",
+    function initializeAiCard() {
+      const aiCanvas = document.querySelector(".portfolio-ai-scroll");
+      const aiPlayback = document.querySelector("[data-ai-playback]");
+      if (aiCanvas && aiPlayback && !aiCanvas.dataset.initialized) {
+        aiCanvas.dataset.initialized = "true";
+        const tooltip = aiCanvas.parentElement.querySelector(
+          ".portfolio-ai-tooltip",
         );
-      }
-      const reducedMotion = window.matchMedia(
-        "(prefers-reduced-motion: reduce)",
-      );
-      const grid = aiCanvas.querySelector(".index-ai-grid");
-      const activeDays = days.filter((day) => Number(day.dataset.level) > 0);
-      const tourDays = activeDays.length > 1 ? activeDays : days;
-      let frame = 0;
-      let cycleStart = 0;
-      let selectedDay = null;
-      let previousDay = null;
-      let overviewDay = null;
-      let isVisible = false;
-      let isPaused = false;
-      let isShowingDetails = false;
-      const observer = new IntersectionObserver(([entry]) => {
-        isVisible = entry.isIntersecting;
-        syncAiMotion();
-      });
-      observer.observe(aiCanvas);
-
-      function clearTour() {
-        selectedDay?.classList.remove("is-in-focus");
-        selectedDay = null;
-        grid.style.removeProperty("transform");
-        if (isShowingDetails) {
-          tooltip.hidden = true;
-          isShowingDetails = false;
-        }
-      }
-
-      function tourAiGrid(time) {
-        frame = window.requestAnimationFrame(tourAiGrid);
-        if (
-          drag ||
-          document.hidden ||
-          aiCanvas.matches(":hover, :focus-within")
-        ) {
-          clearTour();
-          cycleStart = 0;
-          return;
-        }
-
-        if (!selectedDay) {
-          overviewDay = previousDay;
-          const candidates = tourDays.filter((day) => day !== previousDay);
-          selectedDay =
-            candidates[Math.floor(Math.random() * candidates.length)];
-          previousDay = selectedDay;
-          cycleStart = time;
-        }
-
-        const elapsed = time - cycleStart;
-        const focus =
-          elapsed < 650
-            ? 0
-            : elapsed < 1650
-              ? (elapsed - 650) / 1000
-              : Math.max(0, 1 - Math.max(0, elapsed - 4200) / 800);
-        const eased = focus * focus * (3 - 2 * focus);
-        const { clientWidth: width, clientHeight: height } = aiCanvas;
-        const scale = 0.74 + 0.26 * eased;
-        const anchor =
-          elapsed < 1650 ? (overviewDay ?? selectedDay) : selectedDay;
-        const cameraOffset = (
-          viewportSize,
-          gridSize,
-          anchorCenter,
-          dayCenter,
-        ) => {
-          const scaledSize = gridSize * scale;
-          if (scaledSize <= viewportSize)
-            return (viewportSize - scaledSize) / 2;
-          const center = anchorCenter + (dayCenter - anchorCenter) * eased;
-          return Math.max(
-            viewportSize - scaledSize,
-            Math.min(0, viewportSize / 2 - center * scale),
+        const days = [...aiCanvas.querySelectorAll("[data-ai-day]")];
+        let activeDay = -1;
+        function showAiDay(day) {
+          tooltip.textContent = day?.dataset.aiDay ?? "";
+          tooltip.hidden = !day;
+          aiCanvas.setAttribute(
+            "aria-label",
+            day
+              ? `12-week AI activity grid, ${day.dataset.aiDay}`
+              : "Scrollable 12-week AI activity grid",
           );
-        };
-        const x =
-          aiCanvas.scrollLeft +
-          cameraOffset(
-            width,
-            grid.offsetWidth,
-            anchor.offsetLeft + anchor.offsetWidth / 2,
-            selectedDay.offsetLeft + selectedDay.offsetWidth / 2,
-          );
-        const y =
-          aiCanvas.scrollTop +
-          cameraOffset(
-            height,
-            grid.offsetHeight,
-            anchor.offsetTop + anchor.offsetHeight / 2,
-            selectedDay.offsetTop + selectedDay.offsetHeight / 2,
-          );
-        grid.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
-
-        const showDetails = elapsed >= 1650 && elapsed < 4200;
-        if (showDetails !== isShowingDetails) {
-          isShowingDetails = showDetails;
-          selectedDay.classList.toggle("is-in-focus", showDetails);
-          tooltip.textContent = showDetails ? selectedDay.dataset.aiDay : "";
-          tooltip.hidden = !showDetails;
         }
-        if (elapsed >= 5000) selectedDay = null;
-      }
+        const reducedMotion = window.matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        );
+        const grid = aiCanvas.querySelector(".index-ai-grid");
+        const activeDays = days.filter((day) => Number(day.dataset.level) > 0);
+        const tourDays = activeDays.length > 1 ? activeDays : days;
+        let frame = 0;
+        let cycleStart = 0;
+        let selectedDay = null;
+        let previousDay = null;
+        let overviewDay = null;
+        let isVisible = false;
+        let isPaused = false;
+        let isShowingDetails = false;
+        const observer = new IntersectionObserver(([entry]) => {
+          isVisible = entry.isIntersecting;
+          syncAiMotion();
+        });
+        observer.observe(aiCanvas);
 
-      function syncAiMotion() {
-        window.cancelAnimationFrame(frame);
-        clearTour();
-        if (
-          !reducedMotion.matches &&
-          !isPaused &&
-          isVisible &&
-          !document.hidden &&
-          tourDays.length > 1
-        ) {
+        function clearTour() {
+          selectedDay?.classList.remove("is-in-focus");
+          selectedDay = null;
+          grid.style.removeProperty("transform");
+          if (isShowingDetails) {
+            tooltip.hidden = true;
+            isShowingDetails = false;
+          }
+        }
+
+        function tourAiGrid(time) {
           frame = window.requestAnimationFrame(tourAiGrid);
+          if (
+            drag ||
+            document.hidden ||
+            aiCanvas.matches(":hover, :focus-within")
+          ) {
+            clearTour();
+            cycleStart = 0;
+            return;
+          }
+
+          if (!selectedDay) {
+            overviewDay = previousDay;
+            const candidates = tourDays.filter((day) => day !== previousDay);
+            selectedDay =
+              candidates[Math.floor(Math.random() * candidates.length)];
+            previousDay = selectedDay;
+            cycleStart = time;
+          }
+
+          const elapsed = time - cycleStart;
+          const focus =
+            elapsed < 650
+              ? 0
+              : elapsed < 1650
+                ? (elapsed - 650) / 1000
+                : Math.max(0, 1 - Math.max(0, elapsed - 4200) / 800);
+          const eased = focus * focus * (3 - 2 * focus);
+          const { clientWidth: width, clientHeight: height } = aiCanvas;
+          const scale = 0.74 + 0.26 * eased;
+          const anchor =
+            elapsed < 1650 ? (overviewDay ?? selectedDay) : selectedDay;
+          const cameraOffset = (
+            viewportSize,
+            gridSize,
+            anchorCenter,
+            dayCenter,
+          ) => {
+            const scaledSize = gridSize * scale;
+            if (scaledSize <= viewportSize)
+              return (viewportSize - scaledSize) / 2;
+            const center = anchorCenter + (dayCenter - anchorCenter) * eased;
+            return Math.max(
+              viewportSize - scaledSize,
+              Math.min(0, viewportSize / 2 - center * scale),
+            );
+          };
+          const x =
+            aiCanvas.scrollLeft +
+            cameraOffset(
+              width,
+              grid.offsetWidth,
+              anchor.offsetLeft + anchor.offsetWidth / 2,
+              selectedDay.offsetLeft + selectedDay.offsetWidth / 2,
+            );
+          const y =
+            aiCanvas.scrollTop +
+            cameraOffset(
+              height,
+              grid.offsetHeight,
+              anchor.offsetTop + anchor.offsetHeight / 2,
+              selectedDay.offsetTop + selectedDay.offsetHeight / 2,
+            );
+          grid.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+
+          const showDetails = elapsed >= 1650 && elapsed < 4200;
+          if (showDetails !== isShowingDetails) {
+            isShowingDetails = showDetails;
+            selectedDay.classList.toggle("is-in-focus", showDetails);
+            tooltip.textContent = showDetails ? selectedDay.dataset.aiDay : "";
+            tooltip.hidden = !showDetails;
+          }
+          if (elapsed >= 5000) selectedDay = null;
         }
-      }
-      document.addEventListener("visibilitychange", syncAiMotion);
-      function updateAiPlayback() {
-        aiPlayback.hidden = reducedMotion.matches || tourDays.length < 2;
-        const label = isPaused
-          ? "Resume AI activity animation"
-          : "Pause AI activity animation";
-        aiPlayback.setAttribute("aria-label", label);
-        aiPlayback.title = label;
-        aiPlayback.firstElementChild.textContent = isPaused ? "▶" : "Ⅱ";
-      }
-      aiPlayback.addEventListener("click", () => {
-        isPaused = !isPaused;
-        updateAiPlayback();
-        if (isPaused) window.cancelAnimationFrame(frame);
-        else syncAiMotion();
-      });
-      aiCanvas.addEventListener("pointerenter", () => {
-        if (isPaused) clearTour();
-      });
-      aiCanvas.addEventListener("focus", () => {
-        if (isPaused) clearTour();
-      });
-      reducedMotion.addEventListener("change", () => {
+
+        function syncAiMotion() {
+          window.cancelAnimationFrame(frame);
+          clearTour();
+          if (
+            !reducedMotion.matches &&
+            !isPaused &&
+            isVisible &&
+            !document.hidden &&
+            tourDays.length > 1
+          ) {
+            frame = window.requestAnimationFrame(tourAiGrid);
+          }
+        }
+        document.addEventListener("visibilitychange", syncAiMotion);
+        function updateAiPlayback() {
+          aiPlayback.hidden = reducedMotion.matches || tourDays.length < 2;
+          const label = isPaused
+            ? "Resume AI activity animation"
+            : "Pause AI activity animation";
+          aiPlayback.setAttribute("aria-label", label);
+          aiPlayback.title = label;
+          aiPlayback.firstElementChild.textContent = isPaused ? "▶" : "Ⅱ";
+        }
+        aiPlayback.addEventListener("click", () => {
+          isPaused = !isPaused;
+          updateAiPlayback();
+          if (isPaused) window.cancelAnimationFrame(frame);
+          else syncAiMotion();
+        });
+        aiCanvas.addEventListener("pointerenter", () => {
+          if (isPaused) clearTour();
+        });
+        aiCanvas.addEventListener("focus", () => {
+          if (isPaused) clearTour();
+        });
+        reducedMotion.addEventListener("change", () => {
+          updateAiPlayback();
+          syncAiMotion();
+        });
         updateAiPlayback();
         syncAiMotion();
-      });
-      updateAiPlayback();
-      syncAiMotion();
 
-      aiCanvas.addEventListener("pointerover", (event) => {
-        if (!drag) showAiDay(event.target.closest("[data-ai-day]"));
-      });
-      aiCanvas.addEventListener("pointerleave", () => showAiDay(null));
-      aiCanvas.addEventListener("blur", () => showAiDay(null));
-      aiCanvas.addEventListener("keydown", (event) => {
-        const step = {
-          ArrowLeft: -7,
-          ArrowRight: 7,
-          ArrowUp: -1,
-          ArrowDown: 1,
-        }[event.key];
-        if (!step || !days.length) return;
-        event.preventDefault();
-        activeDay =
-          activeDay < 0
-            ? 0
-            : Math.max(0, Math.min(activeDay + step, days.length - 1));
-        days[activeDay].scrollIntoView({ block: "nearest", inline: "nearest" });
-        showAiDay(days[activeDay]);
-      });
-      let drag = null;
-      aiCanvas.addEventListener("pointerdown", (event) => {
-        if (event.pointerType === "touch" || event.button !== 0) return;
-        showAiDay(null);
-        drag = {
-          pointer: event.pointerId,
-          x: event.clientX,
-          y: event.clientY,
-          left: aiCanvas.scrollLeft,
-          top: aiCanvas.scrollTop,
-        };
-        aiCanvas.setPointerCapture(event.pointerId);
-      });
-      aiCanvas.addEventListener("pointermove", (event) => {
-        if (drag?.pointer !== event.pointerId) return;
-        aiCanvas.scrollLeft = drag.left + drag.x - event.clientX;
-        aiCanvas.scrollTop = drag.top + drag.y - event.clientY;
-      });
-      aiCanvas.addEventListener("lostpointercapture", () => {
-        drag = null;
-      });
-    }
-
-    const aiCalendar = document.querySelector("[data-ai-calendar]");
-    const aiDayDetail = document.querySelector("[data-ai-day-detail]");
-    if (aiCalendar && aiDayDetail) {
-      const days = [...aiCalendar.querySelectorAll("[data-ai-calendar-day]")];
-      let selected = days.find((day) => day.tabIndex === 0);
-      const date = aiDayDetail.querySelector("[data-ai-detail-date]");
-      const counts = aiDayDetail.querySelector("[data-ai-detail-count]");
-      function selectDay(day) {
-        selected.tabIndex = -1;
-        selected.setAttribute("aria-pressed", "false");
-        selected = day;
-        day.tabIndex = 0;
-        day.setAttribute("aria-pressed", "true");
-        date.textContent = day.dataset.date;
-        const { sessions, calls } = day.dataset;
-        counts.textContent =
-          sessions === undefined
-            ? "No data for this day"
-            : `${sessions} ${sessions === "1" ? "session" : "sessions"} · ${calls} tool calls`;
+        aiCanvas.addEventListener("pointerover", (event) => {
+          if (!drag) showAiDay(event.target.closest("[data-ai-day]"));
+        });
+        aiCanvas.addEventListener("pointerleave", () => showAiDay(null));
+        aiCanvas.addEventListener("blur", () => showAiDay(null));
+        aiCanvas.addEventListener("keydown", (event) => {
+          const step = {
+            ArrowLeft: -7,
+            ArrowRight: 7,
+            ArrowUp: -1,
+            ArrowDown: 1,
+          }[event.key];
+          if (!step || !days.length) return;
+          event.preventDefault();
+          activeDay =
+            activeDay < 0
+              ? 0
+              : Math.max(0, Math.min(activeDay + step, days.length - 1));
+          days[activeDay].scrollIntoView({
+            block: "nearest",
+            inline: "nearest",
+          });
+          showAiDay(days[activeDay]);
+        });
+        let drag = null;
+        aiCanvas.addEventListener("pointerdown", (event) => {
+          if (event.pointerType === "touch" || event.button !== 0) return;
+          showAiDay(null);
+          drag = {
+            pointer: event.pointerId,
+            x: event.clientX,
+            y: event.clientY,
+            left: aiCanvas.scrollLeft,
+            top: aiCanvas.scrollTop,
+          };
+          aiCanvas.setPointerCapture(event.pointerId);
+        });
+        aiCanvas.addEventListener("pointermove", (event) => {
+          if (drag?.pointer !== event.pointerId) return;
+          aiCanvas.scrollLeft = drag.left + drag.x - event.clientX;
+          aiCanvas.scrollTop = drag.top + drag.y - event.clientY;
+        });
+        aiCanvas.addEventListener("lostpointercapture", () => {
+          drag = null;
+        });
       }
-      aiCalendar.addEventListener("click", (event) => {
-        const day = event.target.closest("[data-ai-calendar-day]");
-        if (day) selectDay(day);
-      });
-      aiCalendar.addEventListener("keydown", (event) => {
-        const step = {
-          ArrowLeft: -7,
-          ArrowRight: 7,
-          ArrowUp: -1,
-          ArrowDown: 1,
-        }[event.key];
-        if (!step) return;
-        event.preventDefault();
-        const index = Math.max(
-          0,
-          Math.min(days.length - 1, days.indexOf(selected) + step),
-        );
-        selectDay(days[index]);
-        days[index].focus();
-      });
+
+      const aiCalendar = document.querySelector("[data-ai-calendar]");
+      const aiDayDetail = document.querySelector("[data-ai-day-detail]");
+      if (aiCalendar && aiDayDetail && !aiCalendar.dataset.initialized) {
+        aiCalendar.dataset.initialized = "true";
+        const days = [...aiCalendar.querySelectorAll("[data-ai-calendar-day]")];
+        let selected = days.find((day) => day.tabIndex === 0);
+        const date = aiDayDetail.querySelector("[data-ai-detail-date]");
+        const counts = aiDayDetail.querySelector("[data-ai-detail-count]");
+        function selectDay(day) {
+          selected.tabIndex = -1;
+          selected.setAttribute("aria-pressed", "false");
+          selected = day;
+          day.tabIndex = 0;
+          day.setAttribute("aria-pressed", "true");
+          date.textContent = day.dataset.date;
+          const { sessions, calls } = day.dataset;
+          counts.textContent =
+            sessions === undefined
+              ? "No data for this day"
+              : `${sessions} ${sessions === "1" ? "session" : "sessions"} · ${calls} tool calls`;
+        }
+        aiCalendar.addEventListener("click", (event) => {
+          const day = event.target.closest("[data-ai-calendar-day]");
+          if (day) selectDay(day);
+        });
+        aiCalendar.addEventListener("keydown", (event) => {
+          const step = {
+            ArrowLeft: -7,
+            ArrowRight: 7,
+            ArrowUp: -1,
+            ArrowDown: 1,
+          }[event.key];
+          if (!step) return;
+          event.preventDefault();
+          const index = Math.max(
+            0,
+            Math.min(days.length - 1, days.indexOf(selected) + step),
+          );
+          selectDay(days[index]);
+          days[index].focus();
+        });
+      }
     }
 
     const projectVideo = document.querySelector(".portfolio-project-video");
@@ -1592,9 +984,6 @@ const initialSeason = (() => {
       }
     }
 
-    const portfolioTriggers = document.querySelectorAll(
-      "[data-portfolio-open]",
-    );
     function openPortfolioDetail(id, trigger) {
       const dialog = document.getElementById(id);
       if (!(dialog instanceof HTMLDialogElement) || dialog.open) return;
@@ -1613,53 +1002,54 @@ const initialSeason = (() => {
       dialog.showModal();
       dialog.scrollTop = 0;
     }
-    portfolioTriggers.forEach((trigger) => {
-      trigger.addEventListener("click", () =>
-        openPortfolioDetail(trigger.dataset.portfolioOpen, trigger),
+    let pressedBackdrop = null;
+    function isBackdrop(dialog, event) {
+      const bounds = dialog.getBoundingClientRect();
+      return (
+        event.clientX < bounds.left ||
+        event.clientX >= bounds.right ||
+        event.clientY < bounds.top ||
+        event.clientY >= bounds.bottom
       );
-    });
-    document.querySelectorAll("dialog.portfolio-detail").forEach((dialog) => {
-      let startedOnBackdrop = false;
-      function isBackdrop(event) {
-        if (event.target !== dialog) return false;
-        const bounds = dialog.getBoundingClientRect();
-        return (
-          event.clientX < bounds.left ||
-          event.clientX >= bounds.right ||
-          event.clientY < bounds.top ||
-          event.clientY >= bounds.bottom
-        );
-      }
+    }
 
-      dialog.addEventListener("pointerdown", (event) => {
-        startedOnBackdrop = isBackdrop(event);
-      });
-      dialog.addEventListener("click", (event) => {
-        if (startedOnBackdrop && isBackdrop(event)) dialog.close();
-        startedOnBackdrop = false;
-      });
+    document.addEventListener("pointerdown", (event) => {
+      const dialog = event.target;
+      pressedBackdrop =
+        dialog.matches("dialog.portfolio-detail") && isBackdrop(dialog, event)
+          ? dialog
+          : null;
+    });
+    document.addEventListener("click", (event) => {
+      const trigger = event.target.closest("[data-portfolio-open]");
+      if (trigger) openPortfolioDetail(trigger.dataset.portfolioOpen, trigger);
+      if (
+        pressedBackdrop === event.target &&
+        isBackdrop(pressedBackdrop, event)
+      )
+        pressedBackdrop.close();
+      pressedBackdrop = null;
     });
 
+    let openedHash = null;
     function openLinkedPortfolioDetail() {
       const hash = window.location.hash.slice(1);
       const id = hash === "today" ? "ai-activity" : hash;
-      if (
-        id === "journal-viewer" ||
-        [...portfolioTriggers].some(
-          (trigger) => trigger.dataset.portfolioOpen === id,
-        )
-      ) {
+      const dialog = document.getElementById(id);
+      if (id !== openedHash && dialog?.matches("dialog.portfolio-detail")) {
+        openedHash = id;
         openPortfolioDetail(id);
       }
     }
-    openLinkedPortfolioDetail();
-    window.addEventListener("hashchange", openLinkedPortfolioDetail);
+    window.addEventListener("hashchange", () => {
+      openedHash = null;
+      openLinkedPortfolioDetail();
+    });
 
     const livePresence = document.querySelector("[data-live-presence]");
     const livePresenceText = document.querySelector(
       "[data-live-presence-text]",
     );
-    const liveListening = document.querySelectorAll("[data-live-listening]");
     let isPresenceLoading = false;
     let isListeningLoading = false;
 
@@ -1688,24 +1078,22 @@ const initialSeason = (() => {
       }
     }
 
-    const listeningModes = document.querySelectorAll("[data-listening-mode]");
-    let lastHeard = listeningModes[0]?.textContent.trim()
-      ? liveListening[0]?.textContent.trim()
-      : "";
+    let lastHeard = "";
+    let listeningInitialized = false;
     function renderListening(mode, label) {
-      listeningModes.forEach((element) => {
+      document.querySelectorAll("[data-listening-mode]").forEach((element) => {
         if (element.tagName === "SPAN") element.hidden = !mode;
         element.textContent =
           mode || (element.tagName === "H3" ? "Recent activity" : "");
       });
-      liveListening.forEach((element) => {
+      document.querySelectorAll("[data-live-listening]").forEach((element) => {
         if (element.textContent !== label) element.textContent = label;
         element.title = label;
       });
     }
 
     async function refreshListening() {
-      if (!liveListening.length || isListeningLoading) return;
+      if (!listeningInitialized || isListeningLoading) return;
       isListeningLoading = true;
       try {
         const response = await fetch("/api/now-playing");
@@ -1736,6 +1124,28 @@ const initialSeason = (() => {
       void refreshPresence();
       void refreshListening();
     }
+
+    function initializeIslandContent() {
+      initializeAiCard();
+      openLinkedPortfolioDetail();
+      if (listeningInitialized) return;
+      const initial = document.querySelector(
+        ".portfolio-music [data-live-listening]",
+      );
+      if (!initial) return;
+      const mode = document.querySelector(
+        ".portfolio-music [data-listening-mode]",
+      );
+      lastHeard = mode?.textContent.trim() ? initial.textContent.trim() : "";
+      listeningInitialized = true;
+      if (!document.hidden) void refreshListening();
+    }
+    const grid = document.querySelector(".portfolio-grid");
+    if (grid)
+      new MutationObserver(initializeIslandContent).observe(grid, {
+        childList: true,
+      });
+    initializeIslandContent();
 
     refreshLiveActivity();
     window.setInterval(refreshLiveActivity, 60_000);
