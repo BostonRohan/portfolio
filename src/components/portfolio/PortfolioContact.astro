@@ -1,0 +1,32 @@
+---
+import PortfolioDialog from "./PortfolioDialog.astro";
+import Cal from "../react/Cal.tsx";
+---
+
+<PortfolioDialog
+  id="contact"
+  labelledBy="contact-title"
+  closeLabel="Close Contact"
+>
+  <section class="index-contact" aria-labelledby="contact-title">
+    <div class="index-section-heading">
+      <h2 id="contact-title">Contact</h2>
+      <p>if you want to talk about something, I would like that</p>
+    </div>
+    <div class="index-contact-row">
+      <p>
+        Schedule a call, or find me on <a
+          href="https://www.linkedin.com/in/bostonrohan/"
+          target="_blank">LinkedIn</a
+        > and <a href="https://github.com/BostonRohan" target="_blank">GitHub</a
+        >.
+      </p>
+      <div class="index-contact-links">
+        <a href="mailto:bostonrohan@gmail.com"
+          >Email <span aria-hidden="true">↗</span></a
+        >
+      </div>
+    </div>
+    <Cal client:load />
+  </section>
+</PortfolioDialog>

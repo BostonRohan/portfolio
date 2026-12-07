@@ -1,4 +1,5 @@
 ---
+import PortfolioDialog from "./portfolio/PortfolioDialog.astro";
 import { musicProfile } from "../data/music.js";
 import { fetchLastfmData } from "../utils/lastfm.js";
 import { setServerIslandCache } from "../utils/serverIslandCache.ts";
@@ -39,19 +40,18 @@ const currentAlbum = lastfmData.topAlbums[0];
       <span data-live-listening aria-live="polite">{initialListeningLabel}</span
       >
     </span>
-    <small class="portfolio-listening-note">Desktop listening only</small>
+    <small class="text-[0.65rem]/[1.2] text-[#d5c8df]"
+      >Desktop listening only</small
+    >
   </span>
   <span class="portfolio-open" aria-hidden="true">+</span>
 </button>
 
-<dialog
-  class="portfolio-detail"
+<PortfolioDialog
   id="listening"
-  aria-labelledby="listening-title"
+  labelledBy="listening-title"
+  closeLabel="Close Listening"
 >
-  <form method="dialog" class="portfolio-close">
-    <button aria-label="Close Listening" autofocus>×</button>
-  </form>
   <section aria-labelledby="listening-title">
     <div class="index-section-heading">
       <h2 id="listening-title">Listening</h2>
@@ -80,4 +80,4 @@ const currentAlbum = lastfmData.topAlbums[0];
       }
     </div>
   </section>
-</dialog>
+</PortfolioDialog>

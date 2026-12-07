@@ -1,0 +1,56 @@
+---
+import { Image } from "astro:assets";
+import PortfolioDialog from "./PortfolioDialog.astro";
+import journalEntryDetail from "../../assets/journal-taking-a-step-detail.webp";
+---
+
+<PortfolioDialog
+  id="journal-viewer"
+  labelledBy="journal-viewer-title"
+  closeLabel="Close Journal"
+  class="portfolio-journal-detail"
+>
+  <div class="index-section-heading">
+    <h2 id="journal-viewer-title">Taking a Step</h2>
+    <p><time datetime="2020-04-18">April 18, 2020</time></p>
+  </div>
+  <div class="index-journal-viewer-stage">
+    <div class="index-life-media index-journal-viewer-media">
+      <Image
+        src={journalEntryDetail}
+        alt="Open handwritten journal entry titled Taking a Step, dated April 18, 2020"
+        width={1660}
+        height={2340}
+        format="webp"
+        quality={88}
+        loading="lazy"
+      />
+    </div>
+    <article
+      class="index-journal-transcription"
+      aria-label="Transcription of Taking a Step"
+    >
+      <p>
+        So, I am new to this whole journal thing. I just hope that this allows
+        me to improve myself in every aspect of life. So I will use this however
+        I feel is necessary. Being in lockdown makes me want to do these things
+        to better myself. I know whenever I need this it will be here, and for
+        that I am grateful.
+      </p>
+      <p>Things I’m grateful for:</p>
+      <ol>
+        <li>My job</li>
+        <li>My room</li>
+        <li>My clothes</li>
+        <li>My attitude</li>
+        <li>Life</li>
+        <li>My parents</li>
+      </ol>
+      <blockquote>
+        “When we are no longer able to change the situation, we are challenged
+        to change ourselves.” <cite>— Viktor Frankl</cite>
+      </blockquote>
+      <p>What is my “why”?</p>
+    </article>
+  </div>
+</PortfolioDialog>

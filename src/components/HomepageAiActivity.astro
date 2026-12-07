@@ -1,4 +1,5 @@
 ---
+import PortfolioDialog from "./portfolio/PortfolioDialog.astro";
 import { getAiActivity } from "../utils/aiActivity.ts";
 import { getArchivedAiActivityDays } from "../utils/wrappedArchive.ts";
 import { setServerIslandCache } from "../utils/serverIslandCache.ts";
@@ -175,7 +176,6 @@ const aiWindowLabel = ({
 
 <section
   class="portfolio-tile portfolio-ai"
-  data-ai-island
   aria-labelledby="portfolio-ai-title"
 >
   <div class="portfolio-caption">
@@ -233,14 +233,12 @@ const aiWindowLabel = ({
   >
 </section>
 
-<dialog
-  class="portfolio-detail portfolio-ai-detail"
+<PortfolioDialog
   id="ai-activity"
-  aria-labelledby="ai-activity-title"
+  labelledBy="ai-activity-title"
+  closeLabel="Close AI Activity"
+  class="portfolio-ai-detail"
 >
-  <form method="dialog" class="portfolio-close">
-    <button aria-label="Close AI Activity" autofocus>×</button>
-  </form>
   <section aria-labelledby="ai-activity-title">
     <div class="index-section-heading">
       <h2 id="ai-activity-title">AI activity</h2>
@@ -384,4 +382,4 @@ const aiWindowLabel = ({
       }
     </section>
   </section>
-</dialog>
+</PortfolioDialog>

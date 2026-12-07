@@ -1,0 +1,20 @@
+---
+interface Props {
+  id: string;
+  labelledBy: string;
+  closeLabel: string;
+  class?: string;
+}
+const { id, labelledBy, closeLabel, class: className } = Astro.props;
+---
+
+<dialog
+  class:list={["portfolio-detail", className]}
+  id={id}
+  aria-labelledby={labelledBy}
+>
+  <form method="dialog" class="portfolio-close">
+    <button type="submit" aria-label={closeLabel} autofocus>×</button>
+  </form>
+  <slot />
+</dialog>

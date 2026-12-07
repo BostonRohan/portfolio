@@ -1,4 +1,5 @@
 ---
+import PortfolioDialog from "./portfolio/PortfolioDialog.astro";
 import { fetchAnilistData } from "../utils/anilist.js";
 import { fetchLetterboxdActivity } from "../utils/letterboxd.js";
 import { setServerIslandCache } from "../utils/serverIslandCache.ts";
@@ -58,14 +59,11 @@ const watchRows = [
   <span class="portfolio-open" aria-hidden="true">+</span>
 </button>
 
-<dialog
-  class="portfolio-detail"
+<PortfolioDialog
   id="off-the-clock"
-  aria-labelledby="off-the-clock-title"
+  labelledBy="off-the-clock-title"
+  closeLabel="Close Watching"
 >
-  <form method="dialog" class="portfolio-close">
-    <button aria-label="Close Watching" autofocus>×</button>
-  </form>
   <section aria-labelledby="off-the-clock-title">
     <div class="index-section-heading">
       <h2 id="off-the-clock-title">Watching</h2>
@@ -88,4 +86,4 @@ const watchRows = [
       }
     </div>
   </section>
-</dialog>
+</PortfolioDialog>
