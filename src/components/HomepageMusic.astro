@@ -1,4 +1,5 @@
 ---
+import PortfolioDialog from "./portfolio/PortfolioDialog.astro";
 import { musicProfile } from "../data/music.js";
 import { fetchLastfmData } from "../utils/lastfm.js";
 import { setServerIslandCache } from "../utils/serverIslandCache.ts";
@@ -6,37 +7,77 @@ import { setServerIslandCache } from "../utils/serverIslandCache.ts";
 const lastfmData = await fetchLastfmData({
   apiKey: import.meta.env.LASTFM_API_KEY,
   username: import.meta.env.LASTFM_USERNAME || musicProfile.lastfmUsername,
-  recentTrackLimit: 0,
+  recentTrackLimit: 1,
   topArtistLimit: 3,
   topAlbumLimit: 3,
 });
 setServerIslandCache(Astro.locals, 300, !lastfmData.error);
-const currentAlbum = lastfmData?.topAlbums[0];
-const currentAlbumMeta = currentAlbum
-  ? `${currentAlbum.artist} · ${currentAlbum.playcount} ${currentAlbum.playcount === "1" ? "play" : "plays"}`
-  : "Last.fm ↗";
-const proxyMediaImage = (url: string): string =>
-  `/api/media-image?url=${encodeURIComponent(url)}`;
+const initialTrack = lastfmData.recentTracks.find((track) => track.name);
+const initialListeningMode = initialTrack?.nowPlaying
+  ? "Now playing"
+  : initialTrack
+    ? "Last played"
+    : "";
+const initialListeningLabel = initialTrack
+  ? [initialTrack.name, initialTrack.artist].filter(Boolean).join(" — ")
+  : "Listening history unavailable";
+const currentAlbum = lastfmData.topAlbums[0];
 ---
 
-<a
-  class="index-life-card index-life-card-music"
-  href="https://www.last.fm/user/bostonrohan"
-  target="_blank"
+<button
+  type="button"
+  class="portfolio-tile portfolio-media portfolio-music"
+  data-portfolio-open="listening"
+  aria-haspopup="dialog"
 >
-  <div class="index-life-media" data-life-image>
-    {
-      currentAlbum?.image ? (
-        <img
-          src={proxyMediaImage(currentAlbum.image)}
-          alt={`Album artwork for ${currentAlbum.name}`}
-        />
-      ) : (
-        <div class="index-life-slot">album art</div>
-      )
-    }
-  </div>
-  <span>on repeat</span><strong
-    >{currentAlbum?.name || "what has been playing"}</strong
-  ><small>{currentAlbumMeta}</small>
-</a>
+  <span class="portfolio-record" aria-hidden="true"></span>
+  <span class="portfolio-caption">
+    <strong>Listening</strong>
+    <span class="portfolio-listening">
+      <span data-listening-mode hidden={!initialListeningMode}
+        >{initialListeningMode}</span
+      >
+      <span data-live-listening aria-live="polite">{initialListeningLabel}</span
+      >
+    </span>
+    <small class="text-[0.65rem]/[1.2] text-[#d5c8df]"
+      >Desktop listening only*</small
+    >
+  </span>
+  <span class="portfolio-open" aria-hidden="true">+</span>
+</button>
+
+<PortfolioDialog
+  id="listening"
+  labelledBy="listening-title"
+  closeLabel="Close Listening"
+>
+  <section aria-labelledby="listening-title">
+    <div class="index-section-heading">
+      <h2 id="listening-title">Listening</h2>
+    </div>
+    <div class="portfolio-media-rows">
+      <div class="portfolio-media-row">
+        <h3 data-listening-mode>
+          {initialListeningMode || "Recent activity"}
+        </h3>
+        <p data-live-listening aria-live="polite">
+          {initialListeningLabel}
+        </p>
+        <a href={musicProfile.lastfmUrl} target="_blank" rel="noreferrer"
+          >Last.fm <span aria-hidden="true">↗</span></a
+        >
+      </div>
+      {
+        currentAlbum && (
+          <div class="portfolio-media-row">
+            <h3>Top album</h3>
+            <p>
+              {currentAlbum.name} · {currentAlbum.artist}
+            </p>
+          </div>
+        )
+      }
+    </div>
+  </section>
+</PortfolioDialog>

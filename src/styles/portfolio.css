@@ -1,0 +1,5 @@
+@import "./portfolio/content.css";
+@import "./portfolio/responsive.css";
+@import "./portfolio/grid.css";
+@import "./portfolio/interactions.css";
+@reference "./global.css";

@@ -1,4 +1,5 @@
 ---
+import PortfolioDialog from "./portfolio/PortfolioDialog.astro";
 import { fetchAnilistData } from "../utils/anilist.js";
 import { fetchLetterboxdActivity } from "../utils/letterboxd.js";
 import { setServerIslandCache } from "../utils/serverIslandCache.ts";
@@ -12,31 +13,77 @@ setServerIslandCache(
   300,
   !anilistData.error && !letterboxdData.error,
 );
-const latestWatch = [anilistData?.recentActivity, letterboxdData?.entry]
-  .filter((entry): entry is NonNullable<typeof entry> => entry != null)
-  .sort((a, b) => b.updatedAt - a.updatedAt)[0];
 const proxyMediaImage = (url: string): string =>
   `/api/media-image?url=${encodeURIComponent(url)}`;
+const latestAnime = anilistData.recentActivity;
+const latestFilm = letterboxdData.entry;
+const latestWatch = [latestAnime, latestFilm]
+  .filter((entry) => entry != null)
+  .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+const watchRows = [
+  {
+    label: "Anime",
+    source: "AniList",
+    title: latestAnime?.title,
+    url: latestAnime?.url || "https://anilist.co/user/bosston/animelist",
+  },
+  {
+    label: "Films",
+    source: "Letterboxd",
+    title: latestFilm?.title,
+    url: latestFilm?.url,
+  },
+];
 ---
 
-<a
-  class="index-life-card index-life-card-anime"
-  href={latestWatch?.url || "https://anilist.co/user/bosston/animelist"}
-  target="_blank"
+<button
+  type="button"
+  class="portfolio-tile portfolio-media portfolio-watching"
+  data-portfolio-open="off-the-clock"
+  aria-haspopup="dialog"
 >
-  <div class="index-life-media" data-life-image>
-    {
-      latestWatch?.coverImage ? (
-        <img
-          src={proxyMediaImage(latestWatch.coverImage)}
-          alt={`Poster for ${latestWatch.title}`}
-        />
-      ) : (
-        <div class="index-life-slot">cover art</div>
-      )
-    }
-  </div>
-  <span>last watched</span><strong
-    >{latestWatch?.title || "what I have been watching"}</strong
-  ><small>{latestWatch ? `${latestWatch.source} ↗` : "AniList ↗"}</small>
-</a>
+  {
+    latestWatch?.coverImage && (
+      <img
+        class="portfolio-art"
+        src={proxyMediaImage(latestWatch.coverImage)}
+        alt=""
+      />
+    )
+  }
+  <span class="portfolio-caption"
+    ><strong>Watching</strong><span
+      >{latestWatch?.title || "Anime & films"}</span
+    ></span
+  >
+  <span class="portfolio-open" aria-hidden="true">+</span>
+</button>
+
+<PortfolioDialog
+  id="off-the-clock"
+  labelledBy="off-the-clock-title"
+  closeLabel="Close Watching"
+>
+  <section aria-labelledby="off-the-clock-title">
+    <div class="index-section-heading">
+      <h2 id="off-the-clock-title">Watching</h2>
+    </div>
+    <div class="portfolio-media-rows">
+      {
+        watchRows.map(({ label, source, title, url }) => (
+          <div class="portfolio-media-row">
+            <h3>{label}</h3>
+            <p>{title || "No activity available"}</p>
+            {url ? (
+              <a href={url} target="_blank" rel="noreferrer">
+                {source} <span aria-hidden="true">↗</span>
+              </a>
+            ) : (
+              <span>{source}</span>
+            )}
+          </div>
+        ))
+      }
+    </div>
+  </section>
+</PortfolioDialog>

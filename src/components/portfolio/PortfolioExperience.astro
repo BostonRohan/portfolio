@@ -1,0 +1,92 @@
+---
+import { Icon } from "astro-icon/components";
+import PortfolioDialog from "./PortfolioDialog.astro";
+import { experienceJobs, otherExperience } from "../../data/portfolio.js";
+---
+
+<PortfolioDialog
+  id="experience"
+  labelledBy="experience-title"
+  closeLabel="Close Experience"
+>
+  <section class="index-experience" aria-labelledby="experience-title">
+    <div class="index-section-heading">
+      <h2 id="experience-title">Experience</h2>
+      <p>where the work has happened</p>
+    </div>
+    <div class="index-experience-list">
+      {
+        experienceJobs.map((job) => (
+          <div
+            class:list={[
+              "index-experience-row",
+              job.roles.length > 1 && "index-experience-row-progressed",
+            ]}
+          >
+            <a
+              class="index-experience-company-link"
+              href={job.website}
+              target="_blank"
+              rel="noreferrer"
+              style={`--company-color: ${job.brandColor}`}
+              aria-label={`Visit ${job.title} website (opens in a new tab)`}
+            >
+              <span class="index-experience-logo" aria-hidden="true">
+                {job.logo?.src ? (
+                  <img src={job.logo.src} alt="" />
+                ) : (
+                  job.icon?.type && <Icon name={job.icon.type} />
+                )}
+              </span>
+              <span class="index-experience-company">{job.title}</span>
+              <span class="index-experience-arrow" aria-hidden="true">
+                <Icon name="external-link" />
+              </span>
+            </a>
+            <div class="index-experience-roles">
+              {job.roles.map((role, roleIndex) => (
+                <div
+                  class:list={{
+                    "index-experience-role-current": roleIndex === 0,
+                    "index-experience-role-previous": roleIndex > 0,
+                  }}
+                >
+                  <span>{role.title}</span>
+                </div>
+              ))}
+            </div>
+            <span class="index-list-meta index-experience-meta">
+              <span>{job.tenure || job.roles[0]?.tenure}</span>
+              {job.current && (
+                <span class="index-current-status">
+                  <i /> current
+                </span>
+              )}
+            </span>
+          </div>
+        ))
+      }
+      {
+        otherExperience.map((job) => (
+          <div class="index-experience-row index-experience-other">
+            <span class="index-experience-company">{job.title}</span>
+            <span class="index-experience-other-role">{job.role}</span>
+            <span class="index-list-meta index-experience-meta">
+              <span>{job.tenure}</span>
+              {job.current && (
+                <span class="index-current-status">
+                  <i /> current
+                </span>
+              )}
+            </span>
+          </div>
+        ))
+      }
+    </div>
+    <a
+      class="index-text-link index-resume-link"
+      href="https://docs.google.com/document/d/1BvBHf1BrVKDeNDExG4-vrVuik2-46lkkHsRJjDHbLyI/edit?usp=sharing"
+      target="_blank">full resume <span>↗</span></a
+    >
+  </section>
+</PortfolioDialog>

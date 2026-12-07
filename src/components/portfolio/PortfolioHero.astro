@@ -1,0 +1,41 @@
+---
+import { Image } from "astro:assets";
+import bostonHeadshot from "../../assets/boston_headshot.jpg";
+---
+
+<section
+  class="index-hero portfolio-tile portfolio-hero"
+  aria-labelledby="intro-title"
+>
+  <div class="index-hero-copy">
+    <h1 id="intro-title">Boston<br />Rohan</h1>
+    <div class="portfolio-presence">
+      <div>
+        <span>status</span><strong
+          class="index-presence"
+          data-live-presence
+          data-status="unknown"
+          title="Checking status"
+          aria-live="polite"
+          ><i aria-hidden="true"></i><span
+            class="index-presence-text"
+            data-live-presence-text>checking…</span
+          ></strong
+        >
+      </div>
+    </div>
+  </div>
+  <Image
+    class="index-portrait"
+    src={bostonHeadshot}
+    alt="Boston Rohan smiling against a dark backdrop"
+    width={840}
+    height={1050}
+    fit="cover"
+    position="center"
+    format="webp"
+    quality={90}
+    loading="eager"
+    fetchpriority="high"
+  />
+</section>

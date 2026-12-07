@@ -4,12 +4,42 @@ import { setServerIslandCache } from "../utils/serverIslandCache.ts";
 
 const weather = await fetchCharlotteWeather();
 setServerIslandCache(Astro.locals, 300, !weather.error);
-const weatherLabel =
-  weather?.temperature == null
-    ? (weather?.condition ?? "conditions unavailable")
-    : `${weather.temperature}°F · ${weather.condition}`;
+const weatherAppearance = /snow|ice|sleet/i.test(weather.condition)
+  ? "snow"
+  : /rain|drizzle|shower|thunder/i.test(weather.condition)
+    ? "rain"
+    : /clear|sunny/i.test(weather.condition)
+      ? "clear"
+      : "cloud";
 ---
 
-<div>
-  <span>weather</span><strong title={weatherLabel}>{weatherLabel}</strong>
-</div>
+<section
+  class="portfolio-tile portfolio-weather"
+  data-weather={weatherAppearance}
+  aria-labelledby="portfolio-weather-title"
+>
+  <span class="portfolio-weather-art" aria-hidden="true"></span>
+  <div class="portfolio-caption">
+    <strong id="portfolio-weather-title">Charlotte, NC</strong>
+    {
+      weather.temperature !== null && (
+        <span
+          class="portfolio-temperature"
+          aria-label={`${weather.temperature} degrees Fahrenheit`}
+        >
+          {weather.temperature}°
+        </span>
+      )
+    }
+    <span>{weather.condition}</span>
+  </div>
+  <button
+    type="button"
+    class="portfolio-project-playback"
+    aria-label="Pause weather animation"
+    data-weather-playback
+    hidden
+  >
+    <span aria-hidden="true">Ⅱ</span>
+  </button>
+</section>

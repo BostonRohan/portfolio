@@ -1,4 +1,5 @@
 ---
+import PortfolioDialog from "./portfolio/PortfolioDialog.astro";
 import { getAiActivity } from "../utils/aiActivity.ts";
 import { getArchivedAiActivityDays } from "../utils/wrappedArchive.ts";
 import { setServerIslandCache } from "../utils/serverIslandCache.ts";
@@ -23,11 +24,6 @@ const [aiActivityData, archivedAiDays] = await Promise.all([
     todayDateKey,
   ),
 ]);
-setServerIslandCache(
-  Astro.locals,
-  15,
-  Boolean(aiActivityData || archivedAiDays),
-);
 const isAiPreview =
   import.meta.env.DEV &&
   (() => {
@@ -39,7 +35,14 @@ const isAiPreview =
       return false;
     }
   })();
-const isAiCacheCurrent = aiActivityData?.date === todayDateKey;
+
+setServerIslandCache(
+  Astro.locals,
+  15,
+  !isAiPreview && Boolean(aiActivityData || archivedAiDays),
+);
+const hasAssistantBreakdown =
+  isAiPreview || aiActivityData?.date === todayDateKey;
 const archivedAiToday = archivedAiDays?.find(
   (day) => day.date === todayDateKey,
 );
@@ -53,12 +56,13 @@ const aiToday = isAiPreview
           aiActivityData.providers.codex.toolCalls +
           aiActivityData.providers.claude.toolCalls,
       }
-    : { codex: 0, claude: 0, toolCalls: archivedAiToday?.toolCalls ?? 0 };
-const aiSessionCount =
-  isAiPreview || isAiCacheCurrent
-    ? aiToday.codex + aiToday.claude
-    : (archivedAiToday?.sessions ?? 0);
-const aiToolCount = aiToday.toolCalls;
+    : { codex: 0, claude: 0, toolCalls: 0 };
+const aiSessionCount = hasAssistantBreakdown
+  ? aiToday.codex + aiToday.claude
+  : (archivedAiToday?.sessions ?? 0);
+const aiToolCount = hasAssistantBreakdown
+  ? aiToday.toolCalls
+  : (archivedAiToday?.toolCalls ?? 0);
 const aiHistory = new Map<string, { sessions: number; toolCalls: number }>();
 if (isAiPreview) {
   for (let index = 0; index < 84; index += 1) {
@@ -80,6 +84,12 @@ if (isAiPreview) {
   for (const day of archivedAiDays ?? []) {
     aiHistory.set(day.date, day);
   }
+}
+if (hasAssistantBreakdown) {
+  aiHistory.set(todayDateKey, {
+    sessions: aiSessionCount,
+    toolCalls: aiToolCount,
+  });
 }
 const aiGraphDays = Array.from({ length: 84 }, (_, index) => {
   const date = new Date(aiGraphStart);
@@ -112,6 +122,21 @@ const aiGraphDays = Array.from({ length: 84 }, (_, index) => {
               : 4,
   };
 });
+const selectedAiDay = aiGraphDays.findLast(
+  (day) => !day.isFuture && day.isKnown,
+);
+const aiMonths = aiGraphDays
+  .filter((_, index) => index % 7 === 0)
+  .map((day, index, weeks) => {
+    const month = day.label.split(" ")[0];
+    return {
+      column: index + 1,
+      label:
+        index === 0 || month !== weeks[index - 1].label.split(" ")[0]
+          ? month
+          : "",
+    };
+  });
 const aiTrackedDays = aiGraphDays.filter(
   (day) => !day.isFuture && day.isKnown,
 ).length;
@@ -150,99 +175,219 @@ const aiWindowLabel = ({
       : `${activeDays} of ${trackedDays} tracked`;
 ---
 
-<div class="index-ai-daily" aria-label="Daily AI activity">
-  <div class="index-ai-daily-copy">
-    <span>AI activity{isAiPreview ? " · sample" : ""}</span>
-    <strong
-      >{
-        aiSessionCount
-          ? `${aiSessionCount} sessions today`
-          : aiActivityData === null && !archivedAiToday
-            ? "AI activity temporarily unavailable"
-            : isAiCacheCurrent || archivedAiToday
-              ? "No AI sessions logged today"
-              : "AI activity not synced today"
-      }</strong
-    >
-    <small>
-      {
-        aiSessionCount
-          ? isAiPreview || isAiCacheCurrent
-            ? `${aiToday.codex} Codex · ${aiToday.claude} Claude · ${aiToolCount} tools`
-            : `${aiToolCount} tools`
-          : "Codex + Claude"
-      }
-    </small>
-  </div>
-  <div class="index-ai-history" data-ai-history>
-    <button
-      class="index-ai-grid-frame"
-      type="button"
-      aria-label={hasAiHistory
-        ? `AI activity details: ${aiActiveDays} active days across ${aiTrackedDays} tracked days in the past 12 weeks`
-        : "AI activity history unavailable"}
-      aria-describedby={hasAiHistory ? "ai-history-details" : undefined}
-      aria-expanded="false"
-      disabled={!hasAiHistory}
-    >
-      <span class="index-ai-grid" aria-hidden="true">
-        {
-          aiGraphDays.map((day) => (
-            <i
-              data-level={day.level}
-              data-future={day.isFuture ? "true" : undefined}
-              data-unknown={!day.isFuture && !day.isKnown ? "true" : undefined}
-              title={
-                day.isFuture
-                  ? undefined
-                  : day.isKnown
-                    ? `${day.label}: ${day.sessions} ${day.sessions === 1 ? "session" : "sessions"}, ${day.toolCalls} ${day.toolCalls === 1 ? "tool" : "tools"}`
-                    : `${day.label}: history unavailable`
-              }
-            />
-          ))
-        }
-      </span>
-    </button>
-    <small
+<section
+  class="portfolio-tile portfolio-ai"
+  aria-labelledby="portfolio-ai-title"
+>
+  <div class="portfolio-caption">
+    <h2 id="portfolio-ai-title">AI activity</h2>
+    <span
       >{
         hasAiHistory
           ? `${aiActiveDays} active days · ${aiTrackedDays} tracked`
           : "History unavailable"
-      }</small
+      }{isAiPreview ? " · Sample" : ""}</span
     >
-    {
-      hasAiHistory && (
-        <div class="index-ai-detail" id="ai-history-details" role="tooltip">
-          <div>
-            <>
-              <span>Past 12 weeks</span>
-              <strong>
-                {aiActiveDays} of {aiTrackedDays} tracked
-              </strong>
-            </>
-          </div>
-          <div>
-            <>
-              <span>Past 7 days</span>
-              <strong>{aiWindowLabel(aiRecentActivity)}</strong>
-            </>
-          </div>
-          <div>
-            <>
-              <span>Previous 7</span>
-              <strong>{aiWindowLabel(aiPreviousActivity)}</strong>
-            </>
-          </div>
-          <div class="index-ai-detail-scale" aria-hidden="true">
-            <span>less</span>
-            {[0, 1, 2, 3, 4].map((level) => (
-              <i data-level={level} />
-            ))}
-            <span>more</span>
-          </div>
-        </div>
-      )
-    }
   </div>
-</div>
+  <div
+    class="portfolio-ai-scroll"
+    tabindex="0"
+    role="region"
+    aria-label="Scrollable 12-week AI activity grid"
+  >
+    <span class="index-ai-grid">
+      {
+        aiGraphDays.map((day) => {
+          const label = day.isKnown
+            ? `${day.label}: ${day.sessions} ${day.sessions === 1 ? "session" : "sessions"}, ${day.toolCalls} ${day.toolCalls === 1 ? "tool call" : "tool calls"}`
+            : `${day.label}: history unavailable`;
+          return (
+            <i
+              data-level={day.level}
+              data-future={day.isFuture ? "true" : undefined}
+              data-unknown={!day.isFuture && !day.isKnown ? "true" : undefined}
+              data-ai-day={day.isFuture ? undefined : label}
+              aria-hidden="true"
+            />
+          );
+        })
+      }
+    </span>
+  </div>
+  <button
+    type="button"
+    class="portfolio-project-playback portfolio-ai-playback"
+    data-ai-playback
+    aria-label="Pause AI activity animation"
+    hidden
+  >
+    <span aria-hidden="true">Ⅱ</span>
+  </button>
+  <span class="portfolio-ai-tooltip" aria-hidden="true" hidden></span>
+  <button
+    type="button"
+    class="portfolio-open"
+    data-portfolio-open="ai-activity"
+    aria-controls="ai-activity"
+    aria-label="Open AI activity details"
+    aria-haspopup="dialog">+</button
+  >
+</section>
+
+<PortfolioDialog
+  id="ai-activity"
+  labelledBy="ai-activity-title"
+  closeLabel="Close AI Activity"
+  class="portfolio-ai-detail"
+>
+  <section aria-labelledby="ai-activity-title">
+    <div class="index-section-heading">
+      <h2 id="ai-activity-title">AI activity</h2>
+      {isAiPreview && <p>Sample data</p>}
+    </div>
+    <section class="portfolio-ai-today" aria-labelledby="ai-today-title">
+      <h3 id="ai-today-title">Today</h3>
+      {
+        hasAssistantBreakdown || archivedAiToday ? (
+          <>
+            <dl class="portfolio-ai-totals">
+              <div>
+                <>
+                  <dt>Sessions</dt>
+                  <dd>{aiSessionCount}</dd>
+                </>
+              </div>
+              <div>
+                <>
+                  <dt>Tool calls</dt>
+                  <dd>{aiToolCount}</dd>
+                </>
+              </div>
+              {hasAssistantBreakdown && (
+                <div>
+                  <>
+                    <dt>Sessions by assistant</dt>
+                    <dd class="portfolio-ai-assistants">
+                      Codex <strong>{aiToday.codex}</strong>{" "}
+                      <span aria-hidden="true">·</span> Claude{" "}
+                      <strong>{aiToday.claude}</strong>
+                    </dd>
+                  </>
+                </div>
+              )}
+            </dl>
+            {!hasAssistantBreakdown && (
+              <p>Today’s assistant breakdown is unavailable.</p>
+            )}
+          </>
+        ) : (
+          <p>No activity data for today.</p>
+        )
+      }
+    </section>
+    <section
+      class="portfolio-ai-history-detail"
+      aria-labelledby="ai-history-title"
+    >
+      <h3 id="ai-history-title">Past 12 weeks</h3>
+      {
+        hasAiHistory && selectedAiDay ? (
+          <>
+            <p class="portfolio-ai-history-summary">
+              {aiActiveDays} active days out of {aiTrackedDays} tracked
+            </p>
+            <p class="portfolio-ai-hint" id="ai-history-hint">
+              Select a day to see its sessions and tool calls.
+            </p>
+            <div class="portfolio-ai-months" aria-hidden="true">
+              {aiMonths
+                .filter(({ label }) => label)
+                .map(({ label, column }) => (
+                  <span style={`grid-column: ${column} / span 2`}>{label}</span>
+                ))}
+            </div>
+            <div
+              class="index-ai-grid portfolio-ai-detail-grid"
+              role="group"
+              aria-label="Daily activity"
+              aria-describedby="ai-history-hint"
+              data-ai-calendar
+            >
+              {aiGraphDays.map((day) =>
+                day.isFuture ? (
+                  <span aria-hidden="true" />
+                ) : (
+                  <button
+                    type="button"
+                    data-ai-calendar-day
+                    data-date={day.label}
+                    data-sessions={day.isKnown ? day.sessions : undefined}
+                    data-calls={day.isKnown ? day.toolCalls : undefined}
+                    tabindex={day.dateKey === selectedAiDay.dateKey ? 0 : -1}
+                    aria-pressed={day.dateKey === selectedAiDay.dateKey}
+                    aria-label={
+                      day.isKnown
+                        ? `${day.label}: ${day.sessions} ${day.sessions === 1 ? "session" : "sessions"}, ${day.toolCalls} tool calls`
+                        : `${day.label}: no data`
+                    }
+                  >
+                    <i
+                      data-level={day.level}
+                      data-unknown={!day.isKnown ? "true" : undefined}
+                      aria-hidden="true"
+                    />
+                  </button>
+                ),
+              )}
+            </div>
+            <div class="portfolio-ai-legend">
+              <span>
+                <i class="portfolio-ai-no-data" aria-hidden="true" /> No data
+              </span>
+              <span>
+                Tool calls{" "}
+                <span
+                  class="index-ai-grid portfolio-ai-legend-scale"
+                  aria-hidden="true"
+                >
+                  {[0, 1, 2, 3, 4].map((level) => (
+                    <i data-level={level} />
+                  ))}
+                </span>{" "}
+                More
+              </span>
+            </div>
+            <output
+              class="portfolio-ai-day-detail"
+              data-ai-day-detail
+              aria-live="polite"
+            >
+              <strong data-ai-detail-date>{selectedAiDay.label}</strong>
+              <span data-ai-detail-count>
+                {selectedAiDay.sessions}{" "}
+                {selectedAiDay.sessions === 1 ? "session" : "sessions"} ·{" "}
+                {selectedAiDay.toolCalls} tool calls
+              </span>
+            </output>
+            <dl class="portfolio-ai-comparison">
+              <div>
+                <>
+                  <dt>Past 7 days</dt>
+                  <dd>{aiWindowLabel(aiRecentActivity)}</dd>
+                </>
+              </div>
+              <div>
+                <>
+                  <dt>Previous 7 days</dt>
+                  <dd>{aiWindowLabel(aiPreviousActivity)}</dd>
+                </>
+              </div>
+            </dl>
+          </>
+        ) : (
+          <p>No activity history is available yet.</p>
+        )
+      }
+    </section>
+  </section>
+</PortfolioDialog>
