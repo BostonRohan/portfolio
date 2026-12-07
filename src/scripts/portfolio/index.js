@@ -1,4 +1,5 @@
 import { initializeAiCard } from "./aiActivity.js";
+import { initializeDeferredFallbacks } from "./deferredFallbacks.ts";
 import { initializeDialogs } from "./dialogs.js";
 import { initializeLifeImages } from "./lifeImages.js";
 import { initializeLiveActivity } from "./liveActivity.js";
@@ -30,4 +31,5 @@ if (grid) {
     childList: true,
   });
   initializeIslandContent();
+  initializeDeferredFallbacks(grid);
 }

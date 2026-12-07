@@ -8,10 +8,7 @@ import PortfolioFamily from "../components/portfolio/PortfolioFamily.astro";
 import PortfolioJournal from "../components/portfolio/PortfolioJournal.astro";
 import PortfolioContact from "../components/portfolio/PortfolioContact.astro";
 
-Astro.response.headers.set(
-  "Cache-Control",
-  "public, max-age=0, s-maxage=300, stale-while-revalidate=120",
-);
+export const prerender = true;
 ---
 
 <Layout>
