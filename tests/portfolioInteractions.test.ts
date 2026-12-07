@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   activityTourFrame,
+  activityTourDays,
   calendarStep,
   cameraOffset,
   chooseActivityDay,
@@ -42,6 +43,22 @@ describe("AI activity tour", () => {
     expect(cameraOffset(200, 500, 100, 5, 1, 1)).toBe(0);
     expect(cameraOffset(200, 500, 100, 499, 1, 1)).toBe(-300);
     expect(cameraOffset(200, 500, 135, 265, 1, 0.5)).toBe(-100);
+  });
+
+  it("uses only known dates and prioritizes active days when possible", () => {
+    const unavailable = { dataset: { unknown: "true", level: "0" } };
+    const inactive = { dataset: { level: "0" } };
+    const active = { dataset: { level: "1" } };
+    const anotherActive = { dataset: { level: "2" } };
+    expect(activityTourDays([unavailable])).toEqual([]);
+    expect(activityTourDays([unavailable, inactive])).toEqual([inactive]);
+    expect(activityTourDays([unavailable, inactive, active])).toEqual([
+      inactive,
+      active,
+    ]);
+    expect(
+      activityTourDays([unavailable, inactive, active, anotherActive]),
+    ).toEqual([active, anotherActive]);
   });
 
   it("chooses a different day and supports predictable keyboard traversal", () => {

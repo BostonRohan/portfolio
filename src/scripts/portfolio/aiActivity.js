@@ -1,5 +1,6 @@
 import {
   activityTourFrame,
+  activityTourDays,
   calendarStep,
   cameraOffset,
   chooseActivityDay,
@@ -29,8 +30,7 @@ export function initializeAiCard() {
     }
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const grid = aiCanvas.querySelector(".index-ai-grid");
-    const activeDays = days.filter((day) => Number(day.dataset.level) > 0);
-    const tourDays = activeDays.length > 1 ? activeDays : days;
+    const tourDays = activityTourDays(days);
     let frame = 0;
     let cycleStart = 0;
     let selectedDay = null;

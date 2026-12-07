@@ -47,6 +47,14 @@ export function cameraOffset(
   );
 }
 
+export function activityTourDays<
+  T extends { dataset: { unknown?: string; level?: string } },
+>(days: T[]): T[] {
+  const knownDays = days.filter((day) => day.dataset.unknown !== "true");
+  const activeDays = knownDays.filter((day) => Number(day.dataset.level) > 0);
+  return activeDays.length > 1 ? activeDays : knownDays;
+}
+
 export function chooseActivityDay<T>(
   days: T[],
   previous: T | null,

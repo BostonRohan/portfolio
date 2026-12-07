@@ -3,6 +3,7 @@ import { initializeDialogs } from "./dialogs.js";
 import { initializeLifeImages } from "./lifeImages.js";
 import { initializeLiveActivity } from "./liveActivity.js";
 import { initializeProjectVideo } from "./projectVideo.js";
+import { initializeWeatherMotion } from "./weatherMotion.js";
 
 document.addEventListener("click", (event) => {
   if (event.target instanceof Element) {
@@ -18,6 +19,7 @@ const initializeListening = initializeLiveActivity();
 
 function initializeIslandContent() {
   initializeAiCard();
+  initializeWeatherMotion();
   openLinkedDialog();
   initializeListening();
 }

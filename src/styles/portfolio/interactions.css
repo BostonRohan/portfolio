@@ -88,7 +88,10 @@
   @apply opacity-0 pointer-events-none;
 }
 
-.portfolio-ring-track:is(:hover, :focus) ~ text {
+.portfolio-ring-track:hover ~ text,
+.portfolio-ring-chart:not(:has(.portfolio-ring-track:hover))
+  .portfolio-ring-track:focus
+  ~ text {
   @apply opacity-100;
 }
 
@@ -175,6 +178,11 @@
   background-position: 15px 22px;
   animation-duration: 11s;
   opacity: 0.45;
+}
+
+.portfolio-weather[data-weather-paused] .portfolio-weather-art::before,
+.portfolio-weather[data-weather-paused] .portfolio-weather-art::after {
+  animation-play-state: paused;
 }
 
 @keyframes weather-cloud-drift {

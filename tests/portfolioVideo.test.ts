@@ -30,7 +30,6 @@ function setup(reducedMotion: boolean) {
   let onIntersection:
     | ((entries: Array<{ isIntersecting: boolean }>) => void)
     | undefined;
-  const disconnect = vi.fn();
   vi.stubGlobal("document", {
     querySelector: (selector: string) =>
       selector === ".portfolio-project-video" ? video : control,
@@ -43,7 +42,6 @@ function setup(reducedMotion: boolean) {
         onIntersection = callback;
       }
       observe() {}
-      disconnect = disconnect;
     },
   );
   initializeProjectVideo();
@@ -52,7 +50,6 @@ function setup(reducedMotion: boolean) {
     video,
     control,
     preference,
-    disconnect,
     intersect: (isIntersecting: boolean) =>
       onIntersection?.([{ isIntersecting }]),
   };
@@ -60,18 +57,35 @@ function setup(reducedMotion: boolean) {
 
 describe("project preview playback", () => {
   it("starts when visible and returns to the screenshot if the video fails", () => {
-    const { video, control, intersect, disconnect } = setup(false);
+    const { video, control, intersect } = setup(false);
     intersect(false);
     expect(video.play).not.toHaveBeenCalled();
     intersect(true);
     expect(video.play).toHaveBeenCalledOnce();
-    expect(disconnect).toHaveBeenCalledOnce();
     expect(video.classList.has("is-ready")).toBe(true);
     expect(control.title).toBe("Pause project preview");
 
     video.dispatchEvent(new Event("error"));
     expect(video.classList.has("is-ready")).toBe(false);
     expect(control.hidden).toBe(true);
+  });
+
+  it("pauses offscreen and only resumes on return if playback was not manually paused", () => {
+    const { video, control, intersect } = setup(false);
+    intersect(true);
+    intersect(false);
+    expect(video.paused).toBe(true);
+    intersect(true);
+    expect(video.play).toHaveBeenCalledTimes(2);
+
+    control.dispatchEvent(new Event("click"));
+    expect(video.paused).toBe(true);
+    intersect(false);
+    intersect(true);
+    expect(video.play).toHaveBeenCalledTimes(2);
+
+    control.dispatchEvent(new Event("click"));
+    expect(video.play).toHaveBeenCalledTimes(3);
   });
 
   it("requires explicit playback under reduced motion and honors a preference change", () => {
