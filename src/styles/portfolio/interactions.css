@@ -238,7 +238,7 @@
 
 .portfolio-ai-scroll {
   @apply absolute inset-0 overflow-auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
   @apply cursor-grab select-none;
   background: #241e36;
