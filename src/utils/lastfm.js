@@ -165,15 +165,13 @@ export async function fetchLastfmNowPlaying({ apiKey, username } = {}) {
     });
     const track = normalizeArray(recentTracksResponse?.recenttracks?.track)[0];
 
-    if (!track || track?.["@attr"]?.nowplaying !== "true") {
-      return { track: null, error: null };
-    }
-
+    const latestTrack = track?.name
+      ? { name: track.name, artist: track.artist?.["#text"] || "" }
+      : null;
+    const isPlaying = track?.["@attr"]?.nowplaying === "true";
     return {
-      track: {
-        name: track?.name || "",
-        artist: track?.artist?.["#text"] || "",
-      },
+      track: isPlaying ? latestTrack : null,
+      lastPlayed: isPlaying ? null : latestTrack,
       error: null,
     };
   } catch (error) {
