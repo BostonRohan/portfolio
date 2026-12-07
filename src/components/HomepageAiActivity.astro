@@ -41,7 +41,8 @@ setServerIslandCache(
   15,
   !isAiPreview && Boolean(aiActivityData || archivedAiDays),
 );
-const hasAiToday = isAiPreview || aiActivityData?.date === todayDateKey;
+const hasAssistantBreakdown =
+  isAiPreview || aiActivityData?.date === todayDateKey;
 const archivedAiToday = archivedAiDays?.find(
   (day) => day.date === todayDateKey,
 );
@@ -56,10 +57,10 @@ const aiToday = isAiPreview
           aiActivityData.providers.claude.toolCalls,
       }
     : { codex: 0, claude: 0, toolCalls: 0 };
-const aiSessionCount = hasAiToday
+const aiSessionCount = hasAssistantBreakdown
   ? aiToday.codex + aiToday.claude
   : (archivedAiToday?.sessions ?? 0);
-const aiToolCount = hasAiToday
+const aiToolCount = hasAssistantBreakdown
   ? aiToday.toolCalls
   : (archivedAiToday?.toolCalls ?? 0);
 const aiHistory = new Map<string, { sessions: number; toolCalls: number }>();
@@ -84,7 +85,7 @@ if (isAiPreview) {
     aiHistory.set(day.date, day);
   }
 }
-if (hasAiToday) {
+if (hasAssistantBreakdown) {
   aiHistory.set(todayDateKey, {
     sessions: aiSessionCount,
     toolCalls: aiToolCount,
@@ -247,33 +248,40 @@ const aiWindowLabel = ({
     <section class="portfolio-ai-today" aria-labelledby="ai-today-title">
       <h3 id="ai-today-title">Today</h3>
       {
-        hasAiToday ? (
-          <dl class="portfolio-ai-totals">
-            <div>
-              <>
-                <dt>Sessions</dt>
-                <dd>{aiSessionCount}</dd>
-              </>
-            </div>
-            <div>
-              <>
-                <dt>Tool calls</dt>
-                <dd>{aiToolCount}</dd>
-              </>
-            </div>
-            <div>
-              <>
-                <dt>Sessions by assistant</dt>
-                <dd class="portfolio-ai-assistants">
-                  Codex <strong>{aiToday.codex}</strong>{" "}
-                  <span aria-hidden="true">·</span> Claude{" "}
-                  <strong>{aiToday.claude}</strong>
-                </dd>
-              </>
-            </div>
-          </dl>
+        hasAssistantBreakdown || archivedAiToday ? (
+          <>
+            <dl class="portfolio-ai-totals">
+              <div>
+                <>
+                  <dt>Sessions</dt>
+                  <dd>{aiSessionCount}</dd>
+                </>
+              </div>
+              <div>
+                <>
+                  <dt>Tool calls</dt>
+                  <dd>{aiToolCount}</dd>
+                </>
+              </div>
+              {hasAssistantBreakdown && (
+                <div>
+                  <>
+                    <dt>Sessions by assistant</dt>
+                    <dd class="portfolio-ai-assistants">
+                      Codex <strong>{aiToday.codex}</strong>{" "}
+                      <span aria-hidden="true">·</span> Claude{" "}
+                      <strong>{aiToday.claude}</strong>
+                    </dd>
+                  </>
+                </div>
+              )}
+            </dl>
+            {!hasAssistantBreakdown && (
+              <p>Today’s assistant breakdown is unavailable.</p>
+            )}
+          </>
         ) : (
-          <p>Today’s assistant breakdown is unavailable.</p>
+          <p>No activity data for today.</p>
         )
       }
     </section>

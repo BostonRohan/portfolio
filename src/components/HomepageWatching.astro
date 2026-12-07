@@ -18,7 +18,7 @@ const proxyMediaImage = (url: string): string =>
 const latestAnime = anilistData.recentActivity;
 const latestFilm = letterboxdData.entry;
 const latestWatch = [latestAnime, latestFilm]
-  .filter(Boolean)
+  .filter((entry) => entry != null)
   .sort((a, b) => b.updatedAt - a.updatedAt)[0];
 const watchRows = [
   {
