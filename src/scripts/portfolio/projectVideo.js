@@ -14,7 +14,7 @@ export function initializeProjectVideo() {
       !projectPlayback.hidden &&
       shouldRunMotion({
         reducedMotion: motion.matches && playbackPreference !== "play",
-        visible: isVisible,
+        visible: isVisible && !document.hidden,
         paused: playbackPreference === "pause",
       });
     if (shouldPlay && projectVideo.paused) {
@@ -56,6 +56,8 @@ export function initializeProjectVideo() {
     }
     syncPlayback();
   });
+
+  document.addEventListener("visibilitychange", syncPlayback);
 
   new IntersectionObserver(([entry]) => {
     isVisible = entry.isIntersecting;

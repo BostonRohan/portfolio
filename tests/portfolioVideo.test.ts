@@ -30,10 +30,12 @@ function setup(reducedMotion: boolean) {
   let onIntersection:
     | ((entries: Array<{ isIntersecting: boolean }>) => void)
     | undefined;
-  vi.stubGlobal("document", {
+  const page = Object.assign(new EventTarget(), {
+    hidden: false,
     querySelector: (selector: string) =>
       selector === ".portfolio-project-video" ? video : control,
   });
+  vi.stubGlobal("document", page);
   vi.stubGlobal("window", { matchMedia: () => preference });
   vi.stubGlobal(
     "IntersectionObserver",
@@ -50,6 +52,10 @@ function setup(reducedMotion: boolean) {
     video,
     control,
     preference,
+    setPageHidden: (hidden: boolean) => {
+      page.hidden = hidden;
+      page.dispatchEvent(new Event("visibilitychange"));
+    },
     intersect: (isIntersecting: boolean) =>
       onIntersection?.([{ isIntersecting }]),
   };
@@ -86,6 +92,26 @@ describe("project preview playback", () => {
 
     control.dispatchEvent(new Event("click"));
     expect(video.play).toHaveBeenCalledTimes(3);
+  });
+
+  it("pauses in a background tab and preserves a manual pause on return", () => {
+    const { video, control, intersect, setPageHidden } = setup(false);
+    setPageHidden(true);
+    intersect(true);
+    expect(video.play).not.toHaveBeenCalled();
+
+    setPageHidden(false);
+    expect(video.play).toHaveBeenCalledOnce();
+    setPageHidden(true);
+    expect(video.paused).toBe(true);
+    setPageHidden(false);
+    expect(video.play).toHaveBeenCalledTimes(2);
+
+    control.dispatchEvent(new Event("click"));
+    setPageHidden(true);
+    setPageHidden(false);
+    expect(video.paused).toBe(true);
+    expect(video.play).toHaveBeenCalledTimes(2);
   });
 
   it("requires explicit playback under reduced motion and honors a preference change", () => {

@@ -212,8 +212,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .portfolio-weather .portfolio-weather-art::before,
-  .portfolio-weather .portfolio-weather-art::after {
+  .portfolio-weather[data-weather] .portfolio-weather-art::before,
+  .portfolio-weather[data-weather] .portfolio-weather-art::after {
     animation: none;
   }
 }
