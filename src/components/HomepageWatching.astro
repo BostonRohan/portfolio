@@ -1,39 +1,39 @@
 ---
-import PortfolioDialog from "./portfolio/PortfolioDialog.astro";
 import { fetchAnilistData } from "../utils/anilist.js";
-import { fetchLetterboxdActivity } from "../utils/letterboxd.js";
+import { fetchLetterboxdDiary } from "../utils/letterboxd.js";
 import { setServerIslandCache } from "../utils/serverIslandCache.ts";
+import PortfolioDialog from "./portfolio/PortfolioDialog.astro";
 
+const animeUsername = import.meta.env.ANILIST_USERNAME || "bosston";
 const [anilistData, letterboxdData] = await Promise.all([
-  fetchAnilistData(import.meta.env.ANILIST_USERNAME || "bosston"),
-  fetchLetterboxdActivity({ username: import.meta.env.LETTERBOXD_USERNAME }),
+  fetchAnilistData(animeUsername),
+  fetchLetterboxdDiary({ username: import.meta.env.LETTERBOXD_USERNAME }),
 ]);
 setServerIslandCache(
   Astro.locals,
   300,
   !anilistData.error && !letterboxdData.error,
 );
+
 const proxyMediaImage = (url: string): string =>
   `/api/media-image?url=${encodeURIComponent(url)}`;
-const latestAnime = anilistData.recentActivity;
-const latestFilm = letterboxdData.entry;
-const latestWatch = [latestAnime, latestFilm]
+const [latestWatch, ...otherWatches] = [
+  ...anilistData.recentWatches,
+  ...letterboxdData.entries,
+]
   .filter((entry) => entry != null)
-  .sort((a, b) => b.updatedAt - a.updatedAt)[0];
-const watchRows = [
-  {
-    label: "Anime",
-    source: "AniList",
-    title: latestAnime?.title,
-    url: latestAnime?.url || "https://anilist.co/user/bosston/animelist",
-  },
-  {
-    label: "Films",
-    source: "Letterboxd",
-    title: latestFilm?.title,
-    url: latestFilm?.url,
-  },
-];
+  .sort((a, b) => b.updatedAt - a.updatedAt);
+const recentWatches = otherWatches.slice(0, 4);
+const watchDate = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const anilistUrl = `https://anilist.co/user/${encodeURIComponent(animeUsername)}/animelist`;
+const letterboxdUrl = letterboxdData.username
+  ? `https://letterboxd.com/${encodeURIComponent(letterboxdData.username)}/films/diary/`
+  : undefined;
 ---
 
 <button
@@ -51,39 +51,127 @@ const watchRows = [
       />
     )
   }
-  <span class="portfolio-caption"
-    ><strong>Watching</strong><span
-      >{latestWatch?.title || "Anime & films"}</span
-    ></span
-  >
+  <span class="portfolio-caption">
+    <strong>Films &amp; Anime</strong>
+    <span>{latestWatch?.title || "Recent activity unavailable"}</span>
+  </span>
   <span class="portfolio-open" aria-hidden="true">+</span>
 </button>
 
 <PortfolioDialog
   id="off-the-clock"
   labelledBy="off-the-clock-title"
-  closeLabel="Close Watching"
+  closeLabel="Close Films & Anime"
 >
   <section aria-labelledby="off-the-clock-title">
     <div class="index-section-heading">
-      <h2 id="off-the-clock-title">Watching</h2>
+      <h2 id="off-the-clock-title">Films &amp; Anime</h2>
     </div>
-    <div class="portfolio-media-rows">
-      {
-        watchRows.map(({ label, source, title, url }) => (
-          <div class="portfolio-media-row">
-            <h3>{label}</h3>
-            <p>{title || "No activity available"}</p>
-            {url ? (
-              <a href={url} target="_blank" rel="noreferrer">
-                {source} <span aria-hidden="true">↗</span>
-              </a>
-            ) : (
-              <span>{source}</span>
-            )}
-          </div>
-        ))
-      }
-    </div>
+    {
+      latestWatch ? (
+        <article class="relative isolate grid min-h-[clamp(13.5rem,43vw,18rem)] content-end overflow-hidden rounded-2xl bg-[#24252c] p-[clamp(1rem,4vw,1.75rem)] text-[#fff9f1]">
+          {latestWatch.coverImage && (
+            <>
+              <img
+                class:list={[
+                  "absolute inset-0 -z-20 size-full object-cover",
+                  latestWatch.kind === "film"
+                    ? "object-[50%_4%]"
+                    : "object-[50%_20%]",
+                ]}
+                src={proxyMediaImage(latestWatch.coverImage)}
+                alt=""
+                loading="lazy"
+                decoding="async"
+              />
+              <div
+                class="absolute inset-0 -z-10 bg-[linear-gradient(0deg,#14151cfa,transparent_65%),linear-gradient(90deg,#14151c99,transparent_58%)]"
+                aria-hidden="true"
+              />
+            </>
+          )}
+          <p class="m-0 text-xs text-[#eee7e2]">
+            {latestWatch.kind === "film" ? "Latest film" : "Latest anime"}
+          </p>
+          <h3 class="mt-1 text-[clamp(1.6rem,5vw,2.8rem)] leading-none font-semibold tracking-tight [overflow-wrap:anywhere]">
+            {latestWatch.title}
+          </h3>
+          {latestWatch.url && (
+            <a
+              class="mt-2 w-fit text-sm text-[#e5e4ff] underline-offset-4 hover:underline"
+              href={latestWatch.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              View on {latestWatch.source} <span aria-hidden="true">↗</span>
+            </a>
+          )}
+        </article>
+      ) : (
+        <p>Recent activity is temporarily unavailable.</p>
+      )
+    }
+    {
+      recentWatches.length > 0 && (
+        <section class="mt-5" aria-labelledby="recently-watched-title">
+          <h3 id="recently-watched-title" class="text-lg font-semibold">
+            Recently watched
+          </h3>
+          <ul class="mt-2 list-none p-0">
+            {recentWatches.map((entry) => {
+              const isFilm = entry.kind === "film";
+              const date = new Date(entry.updatedAt * 1000);
+              return (
+                <li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-white/15 py-2.5">
+                  <div>
+                    <p class="m-0 font-medium [overflow-wrap:anywhere]">
+                      {entry.title}
+                    </p>
+                    <p class="mt-0.5 mb-0 text-xs text-[#c1becc]">
+                      {isFilm ? "Film" : "Anime"}
+                      {isFilm && (
+                        <>
+                          {" · "}
+                          <time datetime={date.toISOString().slice(0, 10)}>
+                            {watchDate.format(date)}
+                          </time>
+                        </>
+                      )}
+                    </p>
+                  </div>
+                  {entry.url && (
+                    <a
+                      class="text-right text-sm text-[#c6cbff] underline-offset-4 hover:underline"
+                      href={entry.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`${entry.title} on ${entry.source}`}
+                    >
+                      {entry.source} <span aria-hidden="true">↗</span>
+                    </a>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )
+    }
+    {
+      (anilistData.error || letterboxdData.error) && (
+        <p class="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm text-[#c6cbff]">
+          {anilistData.error && (
+            <a href={anilistUrl} target="_blank" rel="noreferrer">
+              View on AniList <span aria-hidden="true">↗</span>
+            </a>
+          )}
+          {letterboxdData.error && letterboxdUrl && (
+            <a href={letterboxdUrl} target="_blank" rel="noreferrer">
+              View on Letterboxd <span aria-hidden="true">↗</span>
+            </a>
+          )}
+        </p>
+      )
+    }
   </section>
 </PortfolioDialog>
