@@ -10,6 +10,27 @@ function createLastfmUrl(username) {
   return `https://www.last.fm/user/${username}`;
 }
 
+function mapTrack(track) {
+  return {
+    name: track?.name || "",
+    artist: track?.artist?.["#text"] || "",
+    album: track?.album?.["#text"] || "",
+    image: normalizeArray(track?.image).at(-1)?.["#text"] || "",
+    url: track?.url || "",
+    nowPlaying: track?.["@attr"]?.nowplaying === "true",
+    playedAt: track?.date?.["#text"] || "",
+    playedAtTimestamp: Number(track?.date?.uts) || null,
+  };
+}
+
+function mapArtists(response) {
+  return normalizeArray(response?.topartists?.artist).map((artist) => ({
+    name: artist?.name || "",
+    playcount: artist?.playcount || "",
+    url: artist?.url || "",
+  }));
+}
+
 async function fetchLastfmMethod({
   apiKey,
   username,
@@ -33,21 +54,30 @@ async function fetchLastfmMethod({
     searchParams.set("period", period);
   }
 
-  const url = `${LASTFM_API_BASE}?${searchParams.toString()}`;
-  const response = await fetch(url, { signal: AbortSignal.timeout(4_000) });
-  if (!response.ok) {
-    const body = await response.text();
-    const error = `Last.fm request failed (${response.status}) for ${method}`;
-    console.error(error, { method, status: response.status, url, body });
-    Sentry.captureMessage(error, {
-      level: "error",
-      tags: { service: "lastfm" },
-      extra: { method, status: response.status, url, body },
+  let response;
+  try {
+    response = await fetch(`${LASTFM_API_BASE}?${searchParams}`, {
+      signal: AbortSignal.timeout(4_000),
     });
-    throw new Error(`${error}: ${body}`);
+  } catch (error) {
+    const reason =
+      error?.name === "TimeoutError" ? "timed out" : "could not connect";
+    throw new Error(`Last.fm ${method} ${reason}`);
+  }
+  if (!response.ok) {
+    throw new Error(`Last.fm ${method} returned HTTP ${response.status}`);
   }
 
-  return response.json();
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error(`Last.fm ${method} returned invalid JSON`);
+  }
+  if (Number.isInteger(data?.error)) {
+    throw new Error(`Last.fm ${method} returned API error ${data.error}`);
+  }
+  return data;
 }
 
 export async function fetchLastfmData({
@@ -56,12 +86,14 @@ export async function fetchLastfmData({
   recentTrackLimit = 5,
   topArtistLimit = 6,
   topAlbumLimit = 6,
+  includeWeeklyArtists = false,
 } = {}) {
   const emptyData = {
     username,
     profileUrl: username ? createLastfmUrl(username) : "",
     recentTracks: [],
     topArtists: [],
+    weeklyTopArtists: [],
     topAlbums: [],
     error: null,
   };
@@ -79,52 +111,65 @@ export async function fetchLastfmData({
   }
 
   try {
-    const [recentTracksResponse, topArtistsResponse, topAlbumsResponse] =
-      await Promise.all([
-        recentTrackLimit > 0
-          ? fetchLastfmMethod({
-              apiKey,
-              username,
-              method: "user.getrecenttracks",
-              limit: recentTrackLimit,
-            })
-          : Promise.resolve(null),
-        fetchLastfmMethod({
-          apiKey,
-          username,
-          method: "user.gettopartists",
-          period: "1month",
-          limit: topArtistLimit,
-        }),
-        fetchLastfmMethod({
-          apiKey,
-          username,
-          method: "user.gettopalbums",
-          period: "1month",
-          limit: topAlbumLimit,
-        }),
-      ]);
+    const results = await Promise.allSettled([
+      recentTrackLimit > 0
+        ? fetchLastfmMethod({
+            apiKey,
+            username,
+            method: "user.getrecenttracks",
+            limit: recentTrackLimit,
+          })
+        : Promise.resolve(null),
+      fetchLastfmMethod({
+        apiKey,
+        username,
+        method: "user.gettopartists",
+        period: "1month",
+        limit: topArtistLimit,
+      }),
+      topAlbumLimit > 0
+        ? fetchLastfmMethod({
+            apiKey,
+            username,
+            method: "user.gettopalbums",
+            period: "1month",
+            limit: topAlbumLimit,
+          })
+        : Promise.resolve(null),
+      includeWeeklyArtists
+        ? fetchLastfmMethod({
+            apiKey,
+            username,
+            method: "user.gettopartists",
+            period: "7day",
+            limit: topArtistLimit,
+          })
+        : Promise.resolve(null),
+    ]);
+
+    const [
+      recentTracksResponse,
+      topArtistsResponse,
+      topAlbumsResponse,
+      weeklyArtistsResponse,
+    ] = results.map((result) =>
+      result.status === "fulfilled" ? result.value : null,
+    );
+    const failures = results.filter((result) => result.status === "rejected");
+    for (const failure of failures) {
+      Sentry.captureException(failure.reason, {
+        tags: { method: "fetchLastfmData" },
+      });
+    }
 
     return {
       ...emptyData,
+      error: failures.length ? "Some Last.fm data is unavailable" : null,
       recentTracks: normalizeArray(
         recentTracksResponse?.recenttracks?.track,
-      ).map((track) => ({
-        name: track?.name || "",
-        artist: track?.artist?.["#text"] || "",
-        album: track?.album?.["#text"] || "",
-        image: normalizeArray(track?.image).at(-1)?.["#text"] || "",
-        url: track?.url || "",
-        nowPlaying: track?.["@attr"]?.nowplaying === "true",
-        playedAt: track?.date?.["#text"] || "",
-      })),
-      topArtists: normalizeArray(topArtistsResponse?.topartists?.artist).map(
-        (artist) => ({
-          name: artist?.name || "",
-          playcount: artist?.playcount || "",
-          url: artist?.url || "",
-        }),
-      ),
+      ).map(mapTrack),
+      topArtists: mapArtists(topArtistsResponse),
+      weeklyTopArtists: mapArtists(weeklyArtistsResponse),
       topAlbums: normalizeArray(topAlbumsResponse?.topalbums?.album).map(
         (album) => ({
           name: album?.name || "",
@@ -165,13 +210,11 @@ export async function fetchLastfmNowPlaying({ apiKey, username } = {}) {
     });
     const track = normalizeArray(recentTracksResponse?.recenttracks?.track)[0];
 
-    const latestTrack = track?.name
-      ? { name: track.name, artist: track.artist?.["#text"] || "" }
-      : null;
-    const isPlaying = track?.["@attr"]?.nowplaying === "true";
+    const { name, artist, album, image, nowPlaying } = mapTrack(track);
+    const latestTrack = name ? { name, artist, album, image } : null;
     return {
-      track: isPlaying ? latestTrack : null,
-      lastPlayed: isPlaying ? null : latestTrack,
+      track: nowPlaying ? latestTrack : null,
+      lastPlayed: nowPlaying ? null : latestTrack,
       error: null,
     };
   } catch (error) {

@@ -103,6 +103,7 @@ export async function fetchAnilistData(userName) {
     topTags: [],
     watching: [],
     recentActivity: null,
+    recentWatches: [],
     error: null,
   };
 
@@ -327,6 +328,11 @@ export async function fetchAnilistData(userName) {
         )
         .map(mapEntry),
       recentActivity: entries[0] ? mapEntry(entries[0]) : null,
+      recentWatches: entries
+        .filter(
+          (entry) => entry.status === "COMPLETED" || (entry.progress || 0) > 0,
+        )
+        .map(mapEntry),
       error: null,
     };
   } catch (error) {
