@@ -5,6 +5,34 @@ import { migrate } from "drizzle-orm/libsql/migrator";
 
 // Credentials must be injected by the deployment or caller; no env files are read.
 const isBuild = process.argv.includes("--build");
+const useSafeErrors = process.argv.includes("--safe-errors");
+
+function safeMigrationExitCode(error) {
+  for (let cause = error; cause instanceof Error; cause = cause.cause) {
+    if (
+      [
+        "SQLITE_AUTH",
+        "AUTHORIZATION_FAILED",
+        "UNAUTHORIZED",
+        "FORBIDDEN",
+      ].includes(cause.code) ||
+      [401, 403].includes(cause.status)
+    )
+      return 20;
+    if (
+      typeof cause.code === "string" &&
+      cause.code.startsWith("SQLITE_CONSTRAINT")
+    )
+      return 21;
+    if (
+      ["CONNECTION_FAILED", "ECONNREFUSED", "ENOTFOUND", "ETIMEDOUT"].includes(
+        cause.code,
+      )
+    )
+      return 22;
+  }
+  return 1;
+}
 const {
   VERCEL,
   VERCEL_ENV,
@@ -56,6 +84,9 @@ if (isBuild && (!VERCEL || VERCEL_ENV === "development")) {
       ),
     });
     console.info("[turso] Drizzle migrations applied");
+  } catch (error) {
+    if (!useSafeErrors) throw error;
+    process.exitCode = safeMigrationExitCode(error);
   } finally {
     client.close();
   }

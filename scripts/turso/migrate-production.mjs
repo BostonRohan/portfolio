@@ -35,13 +35,12 @@ const response = await fetch(endpoint, {
         a: ["schema_add", "data_read", "data_add"],
       },
       {
-        t: [
-          "wrapped_ai_days",
-          "wrapped_events",
-          "wrapped_fitness_days",
-          "wrapped_workouts",
-        ],
+        t: ["wrapped_ai_days", "wrapped_fitness_days"],
         a: ["schema_add"],
+      },
+      {
+        t: ["wrapped_events", "wrapped_workouts"],
+        a: ["schema_add", "data_read"],
       },
     ],
   }),
@@ -66,11 +65,23 @@ const env = { ...process.env, TURSO_MIGRATION_AUTH_TOKEN: result.jwt };
 delete env.TURSO_PLATFORM_API_TOKEN;
 const migration = spawnSync(
   process.execPath,
-  [fileURLToPath(new URL("./migrate.mjs", import.meta.url))],
+  [fileURLToPath(new URL("./migrate.mjs", import.meta.url)), "--safe-errors"],
   { env, stdio: "ignore" },
 );
 if (migration.status !== 0) {
+  const diagnostics = new Map([
+    [20, "Turso rejected the migration credential or SQL permissions."],
+    [
+      21,
+      "The migration hit a database constraint. Check the existing Wrapped schema and data.",
+    ],
+    [
+      22,
+      "The migration could not connect to the Wrapped database. Check the production URL and network access.",
+    ],
+  ]);
   throw new Error(
-    "Production migration failed. Check the database URL, permissions, and pending migrations against staging.",
+    diagnostics.get(migration.status) ??
+      "Turso issued a token, but Drizzle could not complete the production migration. Check the production database configuration and schema.",
   );
 }
