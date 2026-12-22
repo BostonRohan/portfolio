@@ -14,7 +14,7 @@ if (
   );
 }
 
-const database = "prod-portfolio-wrapped-bostonrohancom";
+const database = "portfolio-wrapped";
 const org = encodeURIComponent(TURSO_ORG_SLUG);
 const endpoint = new URL(
   `https://api.turso.tech/v1/organizations/${org}/databases/${database}/auth/tokens`,

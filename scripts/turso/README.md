@@ -46,7 +46,7 @@ test database.
    `TURSO_WRAPPED_DATABASE_URL`. Add `TURSO_ORG_SLUG` as an environment variable
    and `TURSO_PLATFORM_API_TOKEN` as an environment secret. Create that Platform
    API token scoped to the Turso group containing
-   `prod-portfolio-wrapped-bostonrohancom`, with only `db:mint-token`. This scope
+   `portfolio-wrapped`, with only `db:mint-token`. This scope
    can mint SQL credentials for any database in the group, so use a dedicated
    group for the Wrapped production database. For each release, the workflow
    mints a 30-minute SQL token with the permissions required by the baseline
