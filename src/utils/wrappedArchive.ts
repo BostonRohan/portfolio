@@ -1,26 +1,19 @@
-import { createClient } from "@libsql/client";
 import * as Sentry from "@sentry/astro";
 import { between, sql } from "drizzle-orm";
-import { drizzle, type LibSQLDatabase } from "drizzle-orm/libsql";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import * as schema from "../db/schema.ts";
+import {
+  getWrappedDatabase,
+  type WrappedDatabase,
+} from "../db/wrappedDatabase.ts";
 import type { AiActivityData, AiActivityDay } from "./aiActivity.ts";
 import type { FitnessRings, FitnessWorkout } from "./fitness.ts";
 
-let database: LibSQLDatabase<typeof schema> | null = null;
 let hasReportedMissingConfiguration = false;
 
-function getDatabase(): LibSQLDatabase<typeof schema> | null {
-  const url = import.meta.env.TURSO_DATABASE_URL;
-  const authToken = import.meta.env.TURSO_AUTH_TOKEN;
-  if (!url || !authToken) return null;
-  database ??= drizzle(createClient({ url, authToken }), { schema });
-  return database;
-}
-
-function getArchiveDatabase(): LibSQLDatabase<typeof schema> | null {
-  const db = getDatabase();
+function getArchiveDatabase(): WrappedDatabase | null {
+  const db = getWrappedDatabase();
   if (!db && import.meta.env.PROD) {
     throw new Error("Turso is required for production activity archiving");
   }
@@ -142,7 +135,7 @@ export async function getArchivedAiActivityDays(
   startDay: string,
   endDay: string,
 ): Promise<AiActivityDay[] | null> {
-  const db = getDatabase();
+  const db = getWrappedDatabase();
   if (!db) {
     if (import.meta.env.PROD && !hasReportedMissingConfiguration) {
       hasReportedMissingConfiguration = true;
