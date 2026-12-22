@@ -9,18 +9,27 @@ const {
   VERCEL,
   VERCEL_ENV,
   TURSO_WRAPPED_DATABASE_URL: url,
+  TURSO_WRAPPED_AUTH_TOKEN: runtimeToken,
   TURSO_MIGRATION_AUTH_TOKEN: migrationToken,
   TURSO_MIGRATIONS_MANAGED_EXTERNALLY,
 } = process.env;
 
 if (isBuild && (!VERCEL || VERCEL_ENV === "development")) {
   console.info("[turso] skipping migrations during local builds");
+} else if (isBuild && VERCEL_ENV === "production") {
+  if (TURSO_MIGRATIONS_MANAGED_EXTERNALLY !== "1") {
+    throw new Error(
+      "Production migrations must run in the release job. Set TURSO_MIGRATIONS_MANAGED_EXTERNALLY=1 on the serving project once the job is configured.",
+    );
+  }
+  if (!url || url.startsWith("file:") || !runtimeToken) {
+    throw new Error(
+      "Production requires a remote TURSO_WRAPPED_DATABASE_URL and TURSO_WRAPPED_AUTH_TOKEN.",
+    );
+  }
+  console.info("[turso] migrations are managed by the release workflow");
 } else if (isBuild && TURSO_MIGRATIONS_MANAGED_EXTERNALLY === "1") {
   console.info("[turso] migrations are managed by the release workflow");
-} else if (isBuild && VERCEL_ENV === "production") {
-  throw new Error(
-    "Production migrations must run in the release job. Set TURSO_MIGRATIONS_MANAGED_EXTERNALLY=1 on the serving project once the job is configured.",
-  );
 } else if (isBuild && VERCEL_ENV === "preview" && !url && !migrationToken) {
   console.info("[turso] skipping migrations for a preview without a database");
 } else {

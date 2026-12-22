@@ -44,6 +44,11 @@ jobs:
       - name: Install Vercel CLI
         run: npm install --global vercel@69.7.0
 
+      - name: Verify the release commit is still on top of main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/turso/check-production-release.sh
+
       - name: Apply migrations
         env:
           TURSO_WRAPPED_DATABASE_URL: ${{ secrets.TURSO_WRAPPED_DATABASE_URL }}
@@ -59,6 +64,11 @@ jobs:
           team: ${{ vars.VERCEL_TEAM_ID }}
           policy: ${{ vars.VERCEL_OIDC_POLICY_ID }}
           audience: ${{ vars.VERCEL_OIDC_AUDIENCE }}
+
+      - name: Verify the release commit is still on top of main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/turso/check-production-release.sh
 
       - name: Deploy the migrated checkout to Vercel
         env:

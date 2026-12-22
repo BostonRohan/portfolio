@@ -72,7 +72,8 @@ test database.
    workflow**, select `main`, and wait for success. The workflow deploys that
    run’s checkout to Vercel after migrations succeed and waits for the
    deployment. The run summary records the commit and deployment URL. If the
-   workflow times out, check that deployment in Vercel before retrying.
+   workflow times out, check that deployment in Vercel before retrying. If
+   `main` has advanced, start a new run for its current commit.
 4. During the first cutover, verify archive reads and sync. If the old credential was downloaded to a device, rotate it
    once the cutover is stable.
 
