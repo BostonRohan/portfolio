@@ -79,6 +79,22 @@ if (migration.status !== 0) {
       22,
       "The migration could not connect to the Wrapped database. Check the production URL and network access.",
     ],
+    [
+      23,
+      "The minted token could not complete a read-only connection check. Verify the GitHub database URL targets portfolio-wrapped.",
+    ],
+    [
+      24,
+      "The production migration could not initialize the database client. Verify the format of the GitHub database URL.",
+    ],
+    [
+      25,
+      "SQLite rejected migration SQL. Verify the existing Wrapped tables and columns match the baseline.",
+    ],
+    [
+      26,
+      "The read-only connection check passed. Drizzle then failed while accessing its journal or applying the baseline migration.",
+    ],
   ]);
   throw new Error(
     diagnostics.get(migration.status) ??

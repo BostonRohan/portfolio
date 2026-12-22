@@ -18,7 +18,7 @@ async function fetchForMigration(request, options) {
   return response;
 }
 
-function safeMigrationExitCode(error) {
+function safeMigrationExitCode(error, fallbackCode) {
   for (let cause = error; cause instanceof Error; cause = cause.cause) {
     if (
       [
@@ -41,8 +41,11 @@ function safeMigrationExitCode(error) {
       )
     )
       return 22;
+    if (cause.code === "SQLITE_ERROR") return 25;
+    if (["URL_INVALID", "URL_SCHEME_NOT_SUPPORTED"].includes(cause.code))
+      return 24;
   }
-  return 1;
+  return fallbackCode;
 }
 const {
   VERCEL,
@@ -84,12 +87,19 @@ if (isBuild && (!VERCEL || VERCEL_ENV === "development")) {
       "TURSO_MIGRATION_AUTH_TOKEN is required for remote migrations",
     );
   }
-  const client = createClient({
-    url,
-    authToken: isLocalFile ? undefined : migrationToken,
-    fetch: useSafeErrors && !isLocalFile ? fetchForMigration : undefined,
-  });
+  let client;
+  let fallbackCode = 24;
   try {
+    client = createClient({
+      url,
+      authToken: isLocalFile ? undefined : migrationToken,
+      fetch: useSafeErrors && !isLocalFile ? fetchForMigration : undefined,
+    });
+    if (useSafeErrors && !isLocalFile) {
+      fallbackCode = 23;
+      await client.execute("SELECT 1");
+    }
+    fallbackCode = 26;
     await migrate(drizzle(client), {
       migrationsFolder: fileURLToPath(
         new URL("../../drizzle/", import.meta.url),
@@ -98,8 +108,8 @@ if (isBuild && (!VERCEL || VERCEL_ENV === "development")) {
     console.info("[turso] Drizzle migrations applied");
   } catch (error) {
     if (!useSafeErrors) throw error;
-    process.exitCode = safeMigrationExitCode(error);
+    process.exitCode = safeMigrationExitCode(error, fallbackCode);
   } finally {
-    client.close();
+    client?.close();
   }
 }
