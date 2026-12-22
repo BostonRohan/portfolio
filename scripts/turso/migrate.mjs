@@ -7,6 +7,17 @@ import { migrate } from "drizzle-orm/libsql/migrator";
 const isBuild = process.argv.includes("--build");
 const useSafeErrors = process.argv.includes("--safe-errors");
 
+async function fetchForMigration(request, options) {
+  const response = await fetch(request, options);
+  if (response.status === 401 || response.status === 403) {
+    await response.body?.cancel().catch(() => {});
+    throw Object.assign(new Error("Turso rejected the migration request"), {
+      status: response.status,
+    });
+  }
+  return response;
+}
+
 function safeMigrationExitCode(error) {
   for (let cause = error; cause instanceof Error; cause = cause.cause) {
     if (
@@ -76,6 +87,7 @@ if (isBuild && (!VERCEL || VERCEL_ENV === "development")) {
   const client = createClient({
     url,
     authToken: isLocalFile ? undefined : migrationToken,
+    fetch: useSafeErrors && !isLocalFile ? fetchForMigration : undefined,
   });
   try {
     await migrate(drizzle(client), {
