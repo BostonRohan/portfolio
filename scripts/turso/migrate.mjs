@@ -4,16 +4,51 @@ import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 
 // Credentials must be injected by the deployment or caller; no env files are read.
-const url = process.env.TURSO_DATABASE_URL;
-const authToken = process.env.TURSO_AUTH_TOKEN;
-if (!url || !authToken) {
-  if (process.env.VERCEL) {
-    throw new Error("Turso credentials are required for a Vercel build");
+const isBuild = process.argv.includes("--build");
+const {
+  VERCEL,
+  VERCEL_ENV,
+  TURSO_WRAPPED_DATABASE_URL: url,
+  TURSO_WRAPPED_AUTH_TOKEN: runtimeToken,
+  TURSO_MIGRATION_AUTH_TOKEN: migrationToken,
+  TURSO_MIGRATIONS_MANAGED_EXTERNALLY,
+} = process.env;
+
+if (isBuild && (!VERCEL || VERCEL_ENV === "development")) {
+  console.info("[turso] skipping migrations during local builds");
+} else if (isBuild && VERCEL_ENV === "production") {
+  if (TURSO_MIGRATIONS_MANAGED_EXTERNALLY !== "1") {
+    throw new Error(
+      "Production migrations must run in the release job. Set TURSO_MIGRATIONS_MANAGED_EXTERNALLY=1 on the serving project once the job is configured.",
+    );
   }
-  console.info("[turso] skipping local migration without credentials");
-}
-if (url && authToken) {
-  const client = createClient({ url, authToken });
+  if (!url || url.startsWith("file:") || !runtimeToken) {
+    throw new Error(
+      "Production requires a remote TURSO_WRAPPED_DATABASE_URL and TURSO_WRAPPED_AUTH_TOKEN.",
+    );
+  }
+  console.info("[turso] migrations are managed by the release workflow");
+} else if (isBuild && TURSO_MIGRATIONS_MANAGED_EXTERNALLY === "1") {
+  console.info("[turso] migrations are managed by the release workflow");
+} else if (isBuild && VERCEL_ENV === "preview" && !url && !migrationToken) {
+  console.info("[turso] skipping migrations for a preview without a database");
+} else {
+  if (!url) {
+    throw new Error("TURSO_WRAPPED_DATABASE_URL is required for migrations");
+  }
+  const isLocalFile = url.startsWith("file:");
+  if (isBuild && isLocalFile) {
+    throw new Error("Vercel deployments require a remote Turso database URL");
+  }
+  if (!isLocalFile && !migrationToken) {
+    throw new Error(
+      "TURSO_MIGRATION_AUTH_TOKEN is required for remote migrations",
+    );
+  }
+  const client = createClient({
+    url,
+    authToken: isLocalFile ? undefined : migrationToken,
+  });
   try {
     await migrate(drizzle(client), {
       migrationsFolder: fileURLToPath(

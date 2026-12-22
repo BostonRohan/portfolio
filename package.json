@@ -9,8 +9,7 @@
   "scripts": {
     "dev": "astro dev",
     "start": "astro dev",
-    "build": "node scripts/turso/migrate.mjs && astro build",
-    "db:migrate": "node scripts/turso/migrate.mjs",
+    "build": "node scripts/turso/migrate.mjs --build && astro build",
     "preview": "astro preview",
     "astro": "astro",
     "db:generate": "drizzle-kit generate",

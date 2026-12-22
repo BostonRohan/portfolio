@@ -1,19 +1,89 @@
 # Wrapped archive and migrations
 
 Archive queries use Drizzle over the existing `@libsql/client` connection.
-`src/db/schema.ts` defines the four Wrapped tables with their existing SQL names.
+`src/db/schema.ts` defines the Wrapped tables with their existing SQL names.
 The routes archive activity before updating the display cache. Historical AI
 updates preserve any provider/tool breakdown already stored for that day.
 
 ## Database setup
 
-Supply `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` through the Turso Vercel
-integration or your shell's secret manager. No command here loads env files.
+Create a dedicated production database in a separate Turso group. In the
+portfolio’s Vercel project, set `TURSO_WRAPPED_DATABASE_URL` and the
+`TURSO_WRAPPED_AUTH_TOKEN` Secret for Production only. Give Preview its own
+database and token if it needs persistence.
 
-The build runs `pnpm db:migrate` with Turso credentials injected on Vercel.
-For a manual run, use `pnpm db:migrate` with credentials injected before
-deploying code that needs a schema change. This applies checked-in migrations and records
-successful migrations in `__drizzle_migrations`; it does not run on requests.
+When switching from `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`, add the new
+names before deploying the first commit that uses them. Keep the old names
+while earlier commits still need to be rebuildable.
+
+Create the production runtime token with these
+[Turso permissions](https://docs.turso.tech/sdk/authorization/fine-grained-permissions)
+on the production database. Apply the rule to each named table.
+
+| Tables                                                                          | Permissions                      |
+| ------------------------------------------------------------------------------- | -------------------------------- |
+| `wrapped_workouts`, `wrapped_fitness_days`, `wrapped_ai_days`, `wrapped_events` | `data_read,data_add,data_update` |
+
+For local development, use a SQLite file without credentials:
+
+```sh
+mkdir -p .local
+export TURSO_WRAPPED_DATABASE_URL=file:.local/wrapped.sqlite
+pnpm db:migrate
+pnpm dev
+```
+
+The development server accepts local database files only. Local builds and
+previews without a database skip migrations. If a preview applies migrations
+during its build, it requires a separate `TURSO_MIGRATION_AUTH_TOKEN` for its
+test database.
+
+## Production releases
+
+1. In GitHub **Settings → Environments**, create `production-migrations` and
+   restrict deployments to `main`. Add a required reviewer if your GitHub plan
+   supports it. Add the production `libsql://` URL as the environment secret
+   `TURSO_WRAPPED_DATABASE_URL`. Add `TURSO_ORG_SLUG` as an environment variable
+   and `TURSO_PLATFORM_API_TOKEN` as an environment secret. Create that Platform
+   API token scoped to the Turso group containing
+   `portfolio-wrapped`, with only `db:mint-token`. This scope
+   can mint SQL credentials for any database in the group, so use a dedicated
+   group for the Wrapped production database. For each release, the workflow
+   mints a 30-minute SQL token with the permissions required by the baseline
+   migration. Review those grants in `migrate-production.mjs` when
+   adding migrations. Set `VERCEL_TEAM_ID` and `VERCEL_PROJECT_ID` as variables
+   in the same GitHub environment. The Vercel CLI OIDC policy must allow
+   `deploy` for `portfolio` and match this repository’s release workflow on
+   `main`. If multiple policies match, set `VERCEL_OIDC_POLICY_ID` to select one.
+   Set `VERCEL_OIDC_AUDIENCE` only if you configured a custom audience. GitHub
+   exchanges its workload identity for a short-lived Vercel credential after
+   migrations succeed.
+2. In Vercel, verify that the project is connected to this GitHub repo, the
+   Production Branch is `main`, and production deployments automatically
+   receive the production domains when ready. `vercel.json` disables automatic
+   Git deployments from `main` so the release workflow controls their timing.
+   In **Settings → Environment Variables**, verify the Production
+   URL and runtime token point to the production database, and the Preview pair
+   points to staging. Set `TURSO_MIGRATIONS_MANAGED_EXTERNALLY=1` for Production
+   and keep the platform minting credential in GitHub. If staging is also
+   migrated externally, set the flag separately for Preview after setting up
+   that migration process.
+3. Once the release is on `main`, open **Actions → Production release → Run
+   workflow**, select `main`, and wait for success. The workflow deploys that
+   run’s checkout to Vercel after migrations succeed and waits for the
+   deployment. The run summary records the commit and deployment URL. If the
+   workflow times out, check that deployment in Vercel before retrying. If
+   `main` has advanced, start a new run for its current commit.
+4. During the first cutover, verify archive reads and sync. If the old credential was downloaded to a device, rotate it
+   once the cutover is stable.
+
+On Vercel Hobby, environment scoping keeps the production token in the Vercel
+deployment, but a valid token can still connect from elsewhere. For network
+enforcement, Turso can allowlist the app and migration job’s outbound IPs.
+Vercel’s [Static IPs](https://vercel.com/docs/networking/static-ips) add-on
+requires Pro or Enterprise. If the migration job runs during a Vercel build,
+enable static IP routing for builds on that project too.
+
 The initial migration uses `IF NOT EXISTS` to support both a new database and
 an existing database created from the legacy `schema.sql`. It assumes existing
 tables match that legacy schema; it does not reconcile arbitrary schema drift.
@@ -30,6 +100,5 @@ existing databases but allows Drizzle to manage it consistently going forward.
 `schema.sql` is retained as the legacy schema reference. Use Drizzle migrations
 for new databases and future changes instead of editing that file.
 
-Without Turso credentials, runtime archive calls retain their existing behavior:
-writes are skipped and reads fall back to cache. The migration command instead
-fails explicitly when credentials are missing.
+Without a database connection, archive writes are skipped and reads fall back
+to cache. An explicit remote migration requires `TURSO_MIGRATION_AUTH_TOKEN`.

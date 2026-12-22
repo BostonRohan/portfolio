@@ -25,11 +25,13 @@ beforeEach(async () => {
     await vi.importActual<typeof import("@libsql/client")>("@libsql/client");
   state.client = actual.createClient({ url: ":memory:" });
   await migrate(drizzle(state.client), { migrationsFolder });
-  vi.stubEnv("TURSO_DATABASE_URL", "file:test-only");
-  vi.stubEnv("TURSO_AUTH_TOKEN", "fake-test-token");
+  vi.stubEnv("DEV", false);
+  vi.stubEnv("TURSO_WRAPPED_DATABASE_URL", "libsql://test-only.invalid");
+  vi.stubEnv("TURSO_WRAPPED_AUTH_TOKEN", "fake-test-token");
   archive = await import("../src/utils/wrappedArchive.ts");
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   state.client?.close();
   state.client = null;
 });
@@ -129,13 +131,26 @@ describe("Drizzle archive against real in-memory SQLite", () => {
     ).toBeNull();
   });
   it("skips the connection when credentials are absent", async () => {
-    vi.stubEnv("TURSO_AUTH_TOKEN", "");
+    vi.stubEnv("TURSO_WRAPPED_AUTH_TOKEN", "");
     vi.mocked(createClient).mockClear();
     await archive.archiveAiActivity(activity);
     expect(
       await archive.getArchivedAiActivityDays(activity.date, activity.date),
     ).toBeNull();
     expect(createClient).not.toHaveBeenCalled();
+  });
+  it("ignores remote Turso credentials in development and accepts a local file", async () => {
+    vi.stubEnv("DEV", true);
+    vi.mocked(createClient).mockClear();
+    await archive.archiveAiActivity(activity);
+    expect(createClient).not.toHaveBeenCalled();
+
+    vi.stubEnv("TURSO_WRAPPED_DATABASE_URL", "file:test-only");
+    await archive.archiveAiActivity(activity);
+    expect(createClient).toHaveBeenCalledWith({
+      url: "file:test-only",
+      authToken: undefined,
+    });
   });
   it("upserts Letterboxd entries and skips unchanged rows", async () => {
     const entry = {
@@ -192,13 +207,17 @@ describe("Drizzle archive against real in-memory SQLite", () => {
         "INSERT INTO wrapped_fitness_days VALUES ('2026-01-01', 1, 2, 3, 'original')",
       );
       await migrate(drizzle(legacy), { migrationsFolder });
+      const firstRun = (
+        await legacy.execute("SELECT * FROM __drizzle_migrations")
+      ).rows;
+      expect(firstRun.length).toBeGreaterThan(0);
       await migrate(drizzle(legacy), { migrationsFolder });
       expect(
         (await legacy.execute("SELECT * FROM wrapped_fitness_days")).rows[0],
       ).toMatchObject({ day: "2026-01-01", synced_at: "original" });
       expect(
         (await legacy.execute("SELECT * FROM __drizzle_migrations")).rows,
-      ).toHaveLength(1);
+      ).toEqual(firstRun);
     } finally {
       legacy.close();
     }
