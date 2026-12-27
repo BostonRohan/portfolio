@@ -214,6 +214,28 @@ export async function archiveLetterboxdDiary(
   return statements.length;
 }
 
+function workoutDurationSeconds(duration: string): number {
+  const value = duration.trim();
+  if (/^\d+(?:\.\d+)?$/.test(value)) {
+    const seconds = Number(value) * 60;
+    return Number.isFinite(seconds) ? Math.round(seconds) : 0;
+  }
+
+  let seconds = 0;
+  const remainder = value.replace(
+    /(\d+(?:\.\d+)?)\s*(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)\b/gi,
+    (_, amount: string, unit: string) => {
+      const prefix = unit[0].toLowerCase();
+      seconds +=
+        Number(amount) * (prefix === "h" ? 3600 : prefix === "m" ? 60 : 1);
+      return "";
+    },
+  );
+  return /^[\s,]*$/.test(remainder) && Number.isFinite(seconds)
+    ? Math.round(seconds)
+    : 0;
+}
+
 export async function getWrappedPreviewActivity(): Promise<{
   films: { title: string; imageUrl: string | null }[];
   filmWatchCount: number;
@@ -221,6 +243,9 @@ export async function getWrappedPreviewActivity(): Promise<{
     workouts: number;
     workoutDays: number;
     topTypes: string[];
+    totalWorkoutSeconds: number;
+    workoutsWithDuration: number;
+    timeByType: { workoutType: string; seconds: number }[];
     firstDay: number | null;
     lastDay: number | null;
   };
@@ -253,6 +278,7 @@ export async function getWrappedPreviewActivity(): Promise<{
       db
         .select({
           workoutType: schema.workouts.workoutType,
+          duration: schema.workouts.duration,
           completedAt: completedAt.mapWith(Number),
         })
         .from(schema.workouts)
@@ -271,10 +297,29 @@ export async function getWrappedPreviewActivity(): Promise<{
     });
     const workoutDays = new Set<string>();
     const typeCounts = new Map<string, number>();
-    for (const { workoutType, completedAt } of workouts) {
+    const secondsByType = new Map<string, number>();
+    let workoutsWithDuration = 0;
+    let totalWorkoutSeconds = 0;
+    for (const { workoutType, duration, completedAt } of workouts) {
       workoutDays.add(dayFormatter.format(completedAt * 1000));
       typeCounts.set(workoutType, (typeCounts.get(workoutType) ?? 0) + 1);
+      const seconds = workoutDurationSeconds(duration);
+      if (seconds > 0) {
+        workoutsWithDuration += 1;
+        totalWorkoutSeconds += seconds;
+        secondsByType.set(
+          workoutType,
+          (secondsByType.get(workoutType) ?? 0) + seconds,
+        );
+      }
     }
+
+    const timeByType = [...secondsByType]
+      .map(([workoutType, seconds]) => ({ workoutType, seconds }))
+      .sort(
+        (a, b) =>
+          b.seconds - a.seconds || a.workoutType.localeCompare(b.workoutType),
+      );
 
     const highestCount = Math.max(0, ...typeCounts.values());
     return {
@@ -283,6 +328,9 @@ export async function getWrappedPreviewActivity(): Promise<{
       fitness: {
         workouts: workouts.length,
         workoutDays: workoutDays.size,
+        totalWorkoutSeconds,
+        workoutsWithDuration,
+        timeByType,
         topTypes: [...typeCounts]
           .filter(([, count]) => count === highestCount)
           .map(([type]) => type)

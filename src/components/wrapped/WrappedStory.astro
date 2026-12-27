@@ -84,10 +84,40 @@ const fitness = isFitnessSample
       workouts: 84,
       workoutDays: 62,
       topTypes: ["Strength Training"],
+      totalWorkoutSeconds: 189000,
+      workoutsWithDuration: 84,
+      timeByType: [
+        { workoutType: "Strength Training", seconds: 108000 },
+        { workoutType: "Outdoor Run", seconds: 54000 },
+        { workoutType: "Walking", seconds: 27000 },
+      ],
       firstDay: Date.parse("2026-10-03T16:00:00Z") / 1000,
       lastDay: Date.parse("2026-12-22T16:00:00Z") / 1000,
     }
   : activity?.fitness;
+const formatWorkoutTime = (seconds: number): string => {
+  const minutes = Math.round(seconds / 60);
+  if (minutes === 0) return "<1 min";
+  const hours = Math.floor(minutes / 60);
+  const remaining = minutes % 60;
+  return hours
+    ? [`${hours} hr`, remaining && `${remaining} min`].filter(Boolean).join(" ")
+    : `${minutes} min`;
+};
+const workoutTime = fitness?.totalWorkoutSeconds ?? 0;
+const timeByType = fitness?.timeByType ?? [];
+const fitnessRings =
+  timeByType.length > 3
+    ? [
+        ...timeByType.slice(0, 2),
+        {
+          workoutType: "Other workouts",
+          seconds: timeByType
+            .slice(2)
+            .reduce((total, item) => total + item.seconds, 0),
+        },
+      ]
+    : timeByType;
 const fitnessCoverage =
   fitness?.firstDay != null && fitness.lastDay != null
     ? new Intl.DateTimeFormat("en-US", {
@@ -460,6 +490,26 @@ const isLast = initialIndex === chapters.length - 1;
             {
               fitness?.workouts && fitnessCoverage ? (
                 <>
+                  {workoutTime > 0 && (
+                    <div class="fitness-time">
+                      <strong>{formatWorkoutTime(workoutTime)}</strong>
+                      <span>Total recorded workout time</span>
+                      <dl
+                        class="fitness-time-breakdown"
+                        aria-label="Share of recorded workout time"
+                      >
+                        {fitnessRings.map(({ workoutType, seconds }) => (
+                          <div>
+                            <dt>{workoutType}</dt>
+                            <dd>
+                              {formatWorkoutTime(seconds)} ·{" "}
+                              {Math.round((seconds / workoutTime) * 100)}%
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  )}
                   <dl class="fitness-stats">
                     <div>
                       <dt>Logged workouts</dt>
@@ -483,6 +533,8 @@ const isLast = initialIndex === chapters.length - 1;
                       ? "Sample workout data"
                       : "Apple Health archive"}{" "}
                     · {fitnessCoverage}
+                    {fitness.workoutsWithDuration < fitness.workouts &&
+                      ` · Durations recorded for ${fitness.workoutsWithDuration} of ${fitness.workouts} workouts`}
                   </span>
                 </>
               ) : (
@@ -494,11 +546,18 @@ const isLast = initialIndex === chapters.length - 1;
               )
             }
           </div>
-          <div class="fitness-art" aria-hidden="true">
-            <span class="fitness-ring fitness-ring-outer"></span>
-            <span class="fitness-ring fitness-ring-middle"></span>
-            <span class="fitness-ring fitness-ring-inner"></span>
-          </div>
+          {
+            fitnessRings.length > 0 && (
+              <div class="fitness-art" aria-hidden="true">
+                {fitnessRings.map(({ seconds }) => (
+                  <span
+                    class="fitness-ring"
+                    style={`--ring-share: ${(seconds / workoutTime) * 100}%`}
+                  />
+                ))}
+              </div>
+            )
+          }
         </section>
 
         <section

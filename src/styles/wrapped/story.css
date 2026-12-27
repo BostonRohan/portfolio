@@ -985,12 +985,77 @@ body:has(.wrapped-story) {
 }
 
 .slide-fitness {
+  --workout-first: #ec5d75;
+  --workout-second: #b5db6c;
+  --workout-third: #77baf0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-content: safe center;
+  align-items: center;
+  gap: clamp(18px, 4vw, 48px);
   background: #241720;
 }
 
-.slide-fitness .slide-copy {
-  width: 60%;
-  align-self: safe center;
+.slide-fitness h2 {
+  font-size: clamp(2.8rem, 7vw, 6rem);
+}
+
+.fitness-time {
+  margin-top: clamp(12px, 2dvh, 22px);
+}
+
+.fitness-time > strong {
+  display: block;
+  font-size: clamp(1.8rem, 5vw, 3.6rem);
+  line-height: 1.1;
+  font-weight: 500;
+}
+
+.fitness-time > span,
+.fitness-time-breakdown {
+  color: #e2dfe1;
+  font-size: 0.875rem;
+}
+
+.fitness-time-breakdown {
+  display: grid;
+  gap: 5px;
+  max-width: 370px;
+  margin: 12px 0 0;
+}
+
+.fitness-time-breakdown > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  --workout-color: var(--workout-first);
+}
+
+.fitness-time-breakdown dt::before {
+  display: inline-block;
+  width: 0.55em;
+  aspect-ratio: 1;
+  margin-inline-end: 0.55em;
+  border-radius: 50%;
+  background: var(--workout-color);
+  content: "";
+}
+
+.fitness-time-breakdown dd {
+  flex: none;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.fitness-time-breakdown > div:nth-child(2),
+.fitness-ring:nth-child(2) {
+  --workout-color: var(--workout-second);
+}
+
+.fitness-time-breakdown > div:nth-child(3),
+.fitness-ring:nth-child(3) {
+  --workout-color: var(--workout-third);
 }
 
 .fitness-stats {
@@ -1032,44 +1097,52 @@ body:has(.wrapped-story) {
 }
 
 .fitness-art {
-  position: absolute;
-  inset: 0 0 0 45%;
+  position: relative;
   display: grid;
   place-items: center;
+  width: min(100%, 500px);
+  aspect-ratio: 1;
+  justify-self: center;
+  --ring-width: clamp(8px, 1.8vw, 24px);
 }
 
 .fitness-ring {
   position: absolute;
-  width: min(47vw, 620px);
+  width: 100%;
   aspect-ratio: 1;
-  border: clamp(14px, 2.6vw, 32px) solid #ec5d75;
-  border-right-color: #ec5d7545;
   border-radius: 50%;
-  transform: rotate(-38deg);
+  --workout-color: var(--workout-first);
+  background: conic-gradient(
+    var(--workout-color) var(--ring-share),
+    color-mix(in srgb, var(--workout-color) 22%, transparent) 0
+  );
+  mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - var(--ring-width)),
+    #000 0
+  );
 }
 
-.fitness-ring-middle {
-  width: min(35vw, 465px);
-  border-color: #b5db6c;
-  border-right-color: #b5db6c45;
+.fitness-ring:nth-child(2) {
+  width: 75%;
+  --workout-color: var(--workout-second);
 }
 
-.fitness-ring-inner {
-  width: min(23vw, 310px);
-  border-color: #77baf0;
-  border-right-color: #77baf045;
+.fitness-ring:nth-child(3) {
+  width: 50%;
+  --workout-color: var(--workout-third);
 }
 
 .slide-fitness.is-active .fitness-ring {
-  animation: ring-enter 1050ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: ring-enter 750ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.slide-fitness.is-active .fitness-ring-middle {
-  animation-delay: 130ms;
+.slide-fitness.is-active .fitness-ring:nth-child(2) {
+  animation-delay: 90ms;
 }
 
-.slide-fitness.is-active .fitness-ring-inner {
-  animation-delay: 260ms;
+.slide-fitness.is-active .fitness-ring:nth-child(3) {
+  animation-delay: 180ms;
 }
 
 .slide-trips {
@@ -1815,11 +1888,11 @@ body:has(.wrapped-story) {
 @keyframes ring-enter {
   from {
     opacity: 0;
-    transform: rotate(-95deg) scale(0.6);
+    transform: rotate(-25deg) scale(0.85);
   }
   to {
     opacity: 1;
-    transform: rotate(-38deg) scale(1);
+    transform: rotate(0) scale(1);
   }
 }
 
@@ -1892,9 +1965,9 @@ body:has(.wrapped-story) {
   .slide-hint {
     margin-top: 26px;
   }
-  .slide-fitness .slide-copy {
-    width: 100%;
-    align-self: safe end;
+  .slide-fitness {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
   .slide-music,
   .trip-departure {
@@ -1972,18 +2045,11 @@ body:has(.wrapped-story) {
   }
 
   .fitness-art {
-    inset: 0 0 35%;
+    grid-row: 1;
+    width: clamp(84px, 21dvh, 175px);
+    --ring-width: clamp(6px, 3vw, 12px);
   }
-  .fitness-ring {
-    width: 73vw;
-    border-width: 18px;
-  }
-  .fitness-ring-middle {
-    width: 54vw;
-  }
-  .fitness-ring-inner {
-    width: 35vw;
-  }
+
   .projects-image {
     inset: 0 0 40%;
     width: 100%;

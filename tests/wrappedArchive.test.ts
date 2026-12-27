@@ -41,16 +41,19 @@ describe("Drizzle archive against real in-memory SQLite", () => {
     const db = state.client!;
     await db.batch([
       "INSERT INTO wrapped_events (id, source, kind, occurred_at, title) VALUES ('1', 'letterboxd', 'film', '2026-01-01T00:00:00.000Z', 'First film'), ('2', 'letterboxd', 'film', '2027-01-01T00:00:00.000Z', 'Next year')",
-      "INSERT INTO wrapped_workouts (id, completed_at, workout_type, duration, synced_at) VALUES ('1', '2026-01-01T04:59:59Z', 'Run', '10', ''), ('2', '2026-01-01T00:00:00-05:00', 'Run', '10', ''), ('3', '2027-01-01T04:59:59Z', 'Run', '10', ''), ('4', '2027-01-01T05:00:00Z', 'Run', '10', '')",
+      "INSERT INTO wrapped_workouts (id, completed_at, workout_type, duration, synced_at) VALUES ('1', '2026-01-01T04:59:59Z', 'Run', '10', ''), ('2', '2026-01-01T00:00:00-05:00', 'Run', '1 hr, 10 min', ''), ('3', '2027-01-01T04:59:59Z', 'Run', '600 sec', ''), ('4', '2027-01-01T05:00:00Z', 'Run', '10', ''), ('5', '2026-01-01T15:00:00Z', 'Run', 'unknown', '')",
     ]);
 
     await expect(archive.getWrappedPreviewActivity()).resolves.toEqual({
       films: [{ title: "First film", imageUrl: null }],
       filmWatchCount: 1,
       fitness: {
-        workouts: 2,
+        workouts: 3,
         workoutDays: 2,
         topTypes: ["Run"],
+        totalWorkoutSeconds: 4800,
+        workoutsWithDuration: 2,
+        timeByType: [{ workoutType: "Run", seconds: 4800 }],
         lastDay: Date.parse("2027-01-01T04:59:59Z") / 1000,
         firstDay: Date.parse("2026-01-01T05:00:00Z") / 1000,
       },
