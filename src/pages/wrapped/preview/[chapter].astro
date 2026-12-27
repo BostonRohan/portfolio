@@ -1,0 +1,13 @@
+---
+import WrappedStory from "../../../components/wrapped/WrappedStory.astro";
+import { chapters } from "../../../scripts/wrapped/chapters.ts";
+
+export const prerender = false;
+
+const initialIndex = chapters.findIndex(
+  ({ slug }) => slug === Astro.params.chapter,
+);
+if (initialIndex < 1) return new Response(null, { status: 404 });
+---
+
+<WrappedStory initialIndex={initialIndex} />

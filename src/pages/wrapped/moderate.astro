@@ -1,0 +1,44 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import "../../styles/wrapped/story.css";
+import "../../styles/portfolio/contact-action.css";
+
+export const prerender = true;
+---
+
+<Layout noindex title="Yearbook moderation · Boston Rohan">
+  <main class="wrapped-story yearbook-moderation" data-yearbook-moderation>
+    <a href="/wrapped/preview/next-year/">Back to the yearbook</a>
+    <h1>Yearbook moderation</h1>
+    <form data-moderation-form>
+      <label for="moderation-key">Moderation key</label>
+      <input id="moderation-key" type="password" autocomplete="off" required />
+      <button class="portfolio-contact-action" type="submit">Open queue</button>
+    </form>
+    <div class="yearbook-actions" data-moderation-filters hidden>
+      <button
+        class="portfolio-contact-action"
+        type="button"
+        data-moderation-filter="pending"
+        aria-pressed="true">Pending</button
+      >
+      <button
+        class="portfolio-contact-action"
+        type="button"
+        data-moderation-filter="approved"
+        aria-pressed="false">Approved</button
+      >
+    </div>
+    <p class="yearbook-status" role="status" data-moderation-status></p>
+    <ul class="signature-list" data-moderation-list></ul>
+    <button
+      class="portfolio-contact-action"
+      type="button"
+      data-moderation-more
+      hidden>More signatures</button
+    >
+  </main>
+  <script>
+    import "../../scripts/wrapped/yearbookModeration.ts";
+  </script>
+</Layout>

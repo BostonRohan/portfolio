@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/astro";
-import { between, sql } from "drizzle-orm";
+import { and, between, count, desc, eq, gte, lt, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import * as schema from "../db/schema.ts";
@@ -212,4 +212,90 @@ export async function archiveLetterboxdDiary(
   const [first, ...rest] = statements;
   if (first) await db.batch([first, ...rest]);
   return statements.length;
+}
+
+export async function getWrappedPreviewActivity(): Promise<{
+  films: { title: string; imageUrl: string | null }[];
+  filmWatchCount: number;
+  fitness: {
+    workouts: number;
+    workoutDays: number;
+    topTypes: string[];
+    firstDay: number | null;
+    lastDay: number | null;
+  };
+} | null> {
+  try {
+    const db = getWrappedDatabase();
+    if (!db) return null;
+
+    const firstDay = "2026-01-01";
+    const nextYear = "2027-01-01";
+    // Eastern year boundaries fall in standard time.
+    const completedAt = sql<number>`unixepoch(${schema.workouts.completedAt})`;
+    const filmDateRange = and(
+      eq(schema.events.source, "letterboxd"),
+      eq(schema.events.kind, "film"),
+      gte(schema.events.occurredAt, firstDay),
+      lt(schema.events.occurredAt, nextYear),
+    );
+    const [films, filmTotals, workouts] = await db.batch([
+      db
+        .select({
+          title: schema.events.title,
+          imageUrl: schema.events.imageUrl,
+        })
+        .from(schema.events)
+        .where(filmDateRange)
+        .orderBy(desc(schema.events.occurredAt), schema.events.id)
+        .limit(3),
+      db.select({ total: count() }).from(schema.events).where(filmDateRange),
+      db
+        .select({
+          workoutType: schema.workouts.workoutType,
+          completedAt: completedAt.mapWith(Number),
+        })
+        .from(schema.workouts)
+        .where(
+          and(
+            gte(completedAt, Date.parse(firstDay + "T05:00:00Z") / 1000),
+            lt(completedAt, Date.parse(nextYear + "T05:00:00Z") / 1000),
+          ),
+        )
+        .orderBy(completedAt),
+    ]);
+
+    const dayFormatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/New_York",
+      dateStyle: "short",
+    });
+    const workoutDays = new Set<string>();
+    const typeCounts = new Map<string, number>();
+    for (const { workoutType, completedAt } of workouts) {
+      workoutDays.add(dayFormatter.format(completedAt * 1000));
+      typeCounts.set(workoutType, (typeCounts.get(workoutType) ?? 0) + 1);
+    }
+
+    const highestCount = Math.max(0, ...typeCounts.values());
+    return {
+      films,
+      filmWatchCount: filmTotals[0].total,
+      fitness: {
+        workouts: workouts.length,
+        workoutDays: workoutDays.size,
+        topTypes: [...typeCounts]
+          .filter(([, count]) => count === highestCount)
+          .map(([type]) => type)
+          .sort(),
+        firstDay: workouts[0]?.completedAt ?? null,
+        lastDay: workouts.at(-1)?.completedAt ?? null,
+      },
+    };
+  } catch {
+    Sentry.captureMessage(
+      "Wrapped preview archive could not be loaded",
+      "error",
+    );
+    return null;
+  }
 }

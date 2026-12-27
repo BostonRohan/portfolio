@@ -37,6 +37,26 @@ afterEach(() => {
 });
 
 describe("Drizzle archive against real in-memory SQLite", () => {
+  it("uses diary dates for films and Eastern year boundaries for offset workouts", async () => {
+    const db = state.client!;
+    await db.batch([
+      "INSERT INTO wrapped_events (id, source, kind, occurred_at, title) VALUES ('1', 'letterboxd', 'film', '2026-01-01T00:00:00.000Z', 'First film'), ('2', 'letterboxd', 'film', '2027-01-01T00:00:00.000Z', 'Next year')",
+      "INSERT INTO wrapped_workouts (id, completed_at, workout_type, duration, synced_at) VALUES ('1', '2026-01-01T04:59:59Z', 'Run', '10', ''), ('2', '2026-01-01T00:00:00-05:00', 'Run', '10', ''), ('3', '2027-01-01T04:59:59Z', 'Run', '10', ''), ('4', '2027-01-01T05:00:00Z', 'Run', '10', '')",
+    ]);
+
+    await expect(archive.getWrappedPreviewActivity()).resolves.toEqual({
+      films: [{ title: "First film", imageUrl: null }],
+      filmWatchCount: 1,
+      fitness: {
+        workouts: 2,
+        workoutDays: 2,
+        topTypes: ["Run"],
+        lastDay: Date.parse("2027-01-01T04:59:59Z") / 1000,
+        firstDay: Date.parse("2026-01-01T05:00:00Z") / 1000,
+      },
+    });
+  });
+
   it("upserts repeated workouts and daily rings instead of duplicating them", async () => {
     const payload = {
       workout,

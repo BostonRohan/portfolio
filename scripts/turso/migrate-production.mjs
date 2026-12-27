@@ -39,7 +39,11 @@ const response = await fetch(endpoint, {
         a: ["schema_add"],
       },
       {
-        t: ["wrapped_events", "wrapped_workouts"],
+        t: [
+          "wrapped_events",
+          "wrapped_workouts",
+          "wrapped_yearbook_signatures",
+        ],
         a: ["schema_add", "data_read"],
       },
     ],

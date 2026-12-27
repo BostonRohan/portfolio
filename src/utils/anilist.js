@@ -341,3 +341,85 @@ export async function fetchAnilistData(userName) {
     };
   }
 }
+
+const AniListYearPageSchema = z.object({
+  data: z.object({
+    Page: z.object({
+      pageInfo: z.object({ hasNextPage: z.boolean() }),
+      mediaList: z.array(MediaListEntrySchema.extend({ mediaId: z.number() })),
+    }),
+  }),
+});
+
+/**
+ * @param {string} userName
+ * @param {number} year
+ * @returns {Promise<{total: number, highlights: {title: string, coverImage: string}[]} | null>}
+ */
+export async function fetchAnilistYear(userName, year) {
+  const query = `
+    query ($userName: String!, $date: String!, $page: Int!) {
+      Page(page: $page, perPage: 50) {
+        pageInfo { hasNextPage }
+        mediaList(userName: $userName, type: ANIME, status: COMPLETED,
+          completedAt_like: $date, sort: [FINISHED_ON_DESC, MEDIA_ID]) {
+          mediaId
+          completedAt { year }
+          media {
+            title { english romaji native }
+            coverImage { large }
+          }
+        }
+      }
+    }
+  `;
+
+  try {
+    const signal = AbortSignal.timeout(5_000);
+    const completions = new Map();
+    for (let page = 1; ; page += 1) {
+      const response = await fetch(ANILIST_API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          query,
+          variables: { userName, date: `${year}%`, page },
+        }),
+        signal,
+      });
+      if (!response.ok) throw new Error("AniList year request failed");
+      const payload = await response.json();
+      if (payload?.errors?.length) throw new Error("AniList year query failed");
+      const { mediaList, pageInfo } =
+        AniListYearPageSchema.parse(payload).data.Page;
+
+      for (const entry of mediaList) {
+        if (entry.completedAt?.year !== year) continue;
+        const title = entry.media?.title;
+        completions.set(entry.mediaId, {
+          title: title?.english || title?.romaji || title?.native || "",
+          coverImage: entry.media?.coverImage?.large || "",
+        });
+      }
+      if (!pageInfo.hasNextPage) break;
+      if (mediaList.length === 0)
+        throw new Error("AniList pagination was incomplete");
+    }
+
+    return {
+      total: completions.size,
+      highlights: [...completions.values()]
+        .filter(({ title }) => title)
+        .slice(0, 3),
+    };
+  } catch {
+    Sentry.captureMessage(
+      "AniList annual completions could not be loaded",
+      "warning",
+    );
+    return null;
+  }
+}

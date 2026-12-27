@@ -68,3 +68,25 @@ export const events = sqliteTable(
     index("wrapped_events_source_kind_idx").on(table.source, table.kind),
   ],
 );
+
+export const yearbookSignatures = sqliteTable(
+  "wrapped_yearbook_signatures",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    year: integer("year").notNull(),
+    signature: text("signature").notNull(),
+    status: text("status", { enum: ["pending", "approved", "rejected"] })
+      .notNull()
+      .default("pending"),
+    rateKey: text("rate_key").notNull(),
+    submittedAt: text("submitted_at").notNull(),
+  },
+  (table) => [
+    index("wrapped_yearbook_gallery_idx").on(
+      table.year,
+      table.status,
+      table.id,
+    ),
+    index("wrapped_yearbook_rate_idx").on(table.year, table.rateKey),
+  ],
+);

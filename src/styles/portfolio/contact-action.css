@@ -1,0 +1,20 @@
+.portfolio-contact-action {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 15px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 3%);
+  color: var(--index-blue, #7899ff);
+  font-size: 0.75rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.portfolio-contact-action:hover {
+  border-color: rgb(120 153 255 / 35%);
+  background: rgb(120 153 255 / 9%);
+}

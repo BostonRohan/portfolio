@@ -23,6 +23,11 @@ on the production database. Apply the rule to each named table.
 | Tables                                                                          | Permissions                      |
 | ------------------------------------------------------------------------------- | -------------------------------- |
 | `wrapped_workouts`, `wrapped_fitness_days`, `wrapped_ai_days`, `wrapped_events` | `data_read,data_add,data_update` |
+| `wrapped_yearbook_signatures` | `data_read,data_add,data_update` |
+
+The yearbook uses the `WRAPPED_YEARBOOK_MODERATION_TOKEN` deployment secret to
+open submissions and authorize moderation. Only approved signatures appear in
+the public gallery.
 
 For local development, use a SQLite file without credentials:
 
@@ -49,8 +54,8 @@ test database.
    `portfolio-wrapped`, with only `db:mint-token`. This scope
    can mint SQL credentials for any database in the group, so use a dedicated
    group for the Wrapped production database. For each release, the workflow
-   mints a 30-minute SQL token with the permissions required by the baseline
-   migration. Review those grants in `migrate-production.mjs` when
+   mints a 30-minute SQL token with the permissions required by the archive and yearbook
+   migrations. Review those grants in `migrate-production.mjs` when
    adding migrations. Set `VERCEL_TEAM_ID` and `VERCEL_PROJECT_ID` as variables
    in the same GitHub environment. The Vercel CLI OIDC policy must allow
    `deploy` for `portfolio` and match this repository’s release workflow on

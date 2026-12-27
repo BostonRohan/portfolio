@@ -1,0 +1,769 @@
+---
+import { Icon } from "astro-icon/components";
+import { musicRecap } from "../../data/wrappedMusic.ts";
+import Layout from "../../layouts/Layout.astro";
+import "../../styles/wrapped/story.css";
+import "../../styles/portfolio/round-control.css";
+
+import portrait from "../../assets/boston_headshot.jpg";
+import { chapters, chapterHref } from "../../scripts/wrapped/chapters.ts";
+
+import {
+  DEFAULT_SIGNATURE_INK,
+  SIGNATURE_INKS,
+} from "../../utils/yearbookSignature.ts";
+
+import { fetchAnilistYear } from "../../utils/anilist.js";
+import { getWrappedPreviewActivity } from "../../utils/wrappedArchive.ts";
+
+const archiveUrl = import.meta.env.TURSO_WRAPPED_DATABASE_URL;
+const isUnconnectedPreview =
+  process.env.VERCEL_ENV === "preview" && !archiveUrl;
+const isWatchingSample = import.meta.env.DEV || isUnconnectedPreview;
+const aniListUsername = import.meta.env.ANILIST_USERNAME || "bosston";
+const [activity, animeActivity] = await Promise.all([
+  getWrappedPreviewActivity(),
+  isWatchingSample ? null : fetchAnilistYear(aniListUsername, 2026),
+]);
+const screenings = isWatchingSample
+  ? [
+      {
+        title: "Past Lives",
+        source: "Letterboxd",
+        poster: "/wrapped/posters/past-lives.webp",
+      },
+      {
+        title: "Dune: Part Two",
+        source: "Letterboxd",
+        poster: "/wrapped/posters/dune-part-two.webp",
+      },
+      {
+        title: "The Holdovers",
+        source: "Letterboxd",
+        poster: "/wrapped/posters/the-holdovers.webp",
+      },
+      {
+        title: "Frieren: Beyond Journey’s End",
+        source: "AniList",
+        poster: "/wrapped/posters/frieren.webp",
+      },
+      {
+        title: "Delicious in Dungeon",
+        source: "AniList",
+        poster: "/wrapped/posters/delicious-in-dungeon.webp",
+      },
+      {
+        title: "Mob Psycho 100",
+        source: "AniList",
+        poster: "/wrapped/posters/mob-psycho-100.webp",
+      },
+    ]
+  : [
+      ...(activity?.films ?? []).map(({ title, imageUrl }) => ({
+        title,
+        source: "Letterboxd",
+        poster: imageUrl
+          ? `/api/media-image?url=${encodeURIComponent(imageUrl)}`
+          : null,
+      })),
+      ...(animeActivity?.highlights ?? []).map(({ title, coverImage }) => ({
+        title,
+        source: "AniList",
+        poster: coverImage
+          ? `/api/media-image?url=${encodeURIComponent(coverImage)}`
+          : null,
+      })),
+    ];
+const filmTotal = isWatchingSample ? 42 : activity?.filmWatchCount;
+const animeTotal = isWatchingSample ? 18 : animeActivity?.total;
+const isFitnessSample =
+  isUnconnectedPreview ||
+  (import.meta.env.DEV && !archiveUrl?.startsWith("file:"));
+const fitness = isFitnessSample
+  ? {
+      workouts: 84,
+      workoutDays: 62,
+      topTypes: ["Strength Training"],
+      firstDay: Date.parse("2026-10-03T16:00:00Z") / 1000,
+      lastDay: Date.parse("2026-12-22T16:00:00Z") / 1000,
+    }
+  : activity?.fitness;
+const fitnessCoverage =
+  fitness?.firstDay != null && fitness.lastDay != null
+    ? new Intl.DateTimeFormat("en-US", {
+        month: "short",
+        day: "numeric",
+        timeZone: "America/New_York",
+      }).formatRange(fitness.firstDay * 1000, fitness.lastDay * 1000)
+    : null;
+
+const { initialIndex = 0 } = Astro.props;
+const activeSlug = chapters[initialIndex].slug;
+const isLast = initialIndex === chapters.length - 1;
+---
+
+<Layout
+  noindex
+  title="2026 Wrapped preview · Boston Rohan"
+  description="An interactive design preview of Boston Rohan's 2026 Wrapped."
+>
+  <main
+    class="wrapped-story"
+    data-wrapped-story
+    data-initial-index={initialIndex}
+  >
+    <div class="story-frame">
+      <header class="story-header">
+        <div class="story-header-top">
+          <a href="/" class="story-home">Boston Rohan</a>
+          <span class="story-preview-label">2026 Wrapped</span>
+          <button
+            type="button"
+            class="story-audio-toggle"
+            data-music-audio-toggle
+            aria-label="Play background music"
+            hidden
+          >
+            <span aria-hidden="true"></span>
+          </button>
+          <audio
+            data-music-audio
+            preload="none"
+            loop
+            src="/wrapped/24hrs-instrumental-clean.mp3"></audio>
+        </div>
+        <nav class="story-progress" aria-label="Wrapped chapters">
+          {
+            chapters.map((chapter, index) => (
+              <a
+                href={chapterHref(index)}
+                data-story-jump={index}
+                aria-label={`Go to ${chapter.title}`}
+                aria-current={index === initialIndex ? "step" : undefined}
+                data-complete={index < initialIndex ? "" : undefined}
+                title={chapter.title}
+              >
+                <span />
+              </a>
+            ))
+          }
+        </nav>
+      </header>
+
+      <div class="story-stage" data-story-stage>
+        <section
+          class="story-slide slide-opening"
+          data-story-slide="opening"
+          aria-labelledby="opening-title"
+          hidden={activeSlug !== "opening"}
+        >
+          <div class="slide-opening-photo">
+            <img
+              src={portrait.src}
+              alt=""
+              width={portrait.width}
+              height={portrait.height}
+            />
+          </div>
+          <div class="slide-copy opening-copy">
+            <h1 id="opening-title">A year in<br />the making.</h1>
+            <p>Music, stories, movement, work, and whatever stayed with me.</p>
+            <span class="slide-hint">Swipe or use your arrow keys</span>
+          </div>
+        </section>
+
+        <section
+          class="story-slide slide-music"
+          data-story-slide="music"
+          aria-labelledby="music-title"
+          hidden={activeSlug !== "music"}
+        >
+          <div
+            class="slide-copy"
+            data-music-quiz
+            data-answer={musicRecap.artist}
+          >
+            <h2 id="music-title">On repeat.</h2>
+            <div class="music-prompt" data-music-prompt>
+              <p id="music-question">
+                Which artist led my exported YouTube Music history?
+              </p>
+              <small class="reveal-note">{musicRecap.coverage}</small>
+              <div
+                class="music-choices"
+                role="group"
+                aria-labelledby="music-question"
+              >
+                {
+                  musicRecap.choices.map((artist) => (
+                    <button type="button" data-music-choice={artist}>
+                      {artist}
+                    </button>
+                  ))
+                }
+              </div>
+              <noscript
+                ><p>
+                  {musicRecap.artist} led with {
+                    musicRecap.entries.toLocaleString("en-US")
+                  } recorded plays.
+                </p></noscript
+              >
+            </div>
+            <div class="music-result" data-music-result hidden>
+              <h3
+                tabindex="-1"
+                aria-describedby="music-feedback"
+                data-music-artist
+              >
+                {musicRecap.artist}
+              </h3>
+              <small class="reveal-note">
+                {musicRecap.entries.toLocaleString("en-US")} recorded plays from
+                the artist’s Topic channel
+              </small>
+              <p id="music-feedback" data-music-feedback></p>
+              <dl class="music-stats">
+                <div>
+                  <dt>Most replayed track</dt>
+                  <dd>
+                    “{musicRecap.topTrack.title}” · {
+                      musicRecap.topTrack.entries
+                    } plays
+                  </dd>
+                </div>
+                <div>
+                  <dt>Busiest month</dt>
+                  <dd>
+                    {musicRecap.busiestMonth.name} · {
+                      musicRecap.busiestMonth.entries.toLocaleString("en-US")
+                    } plays
+                  </dd>
+                </div>
+                <div>
+                  <dt>Recorded plays</dt>
+                  <dd>
+                    {musicRecap.totalEntries.toLocaleString("en-US")} plays
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+          <div class="music-art" aria-hidden="true">
+            <div class="music-package">
+              <div class="music-disc">
+                <span class="music-disc-label"></span>
+              </div>
+              <div class="music-sleeve">
+                <div class="music-sleeve-back">
+                  <strong>2026</strong>
+                  <span>Boston Rohan / Music</span>
+                </div>
+                <img
+                  class="music-cover"
+                  src="/wrapped/nine-vicious-portrait.png"
+                  alt=""
+                  width="320"
+                  height="320"
+                  decoding="async"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {
+          musicRecap.rankings.map(({ slug, title, entries }) => (
+            <section
+              class="story-slide slide-music-ranking"
+              data-story-slide={slug}
+              aria-labelledby={`${slug}-title`}
+              hidden={activeSlug !== slug}
+            >
+              <div class="slide-copy">
+                <div class="music-ranking-heading">
+                  <h2 id={`${slug}-title`}>{title}</h2>
+                  <div class="music-ranking-art" aria-hidden="true">
+                    {slug === "music-artists" && (
+                      <img
+                        class="music-ranking-portrait"
+                        src="/wrapped/nine-vicious-portrait.png"
+                        alt=""
+                        width="320"
+                        height="320"
+                        decoding="async"
+                      />
+                    )}
+                    {slug === "music-tracks" && (
+                      <>
+                        <div class="music-disc">
+                          <span class="music-disc-label" />
+                        </div>
+                        <div class="music-ranking-track-cover">
+                          <img
+                            src="/wrapped/nine-vicious-b4em-soft.jpg"
+                            alt=""
+                            width="32"
+                            height="32"
+                            decoding="async"
+                          />
+                        </div>
+                      </>
+                    )}
+                    {slug === "music-albums" && (
+                      <div class="music-ranking-sleeves">
+                        <img
+                          src="/wrapped/nine-vicious-emotions.jpg"
+                          alt=""
+                          width="600"
+                          height="600"
+                          decoding="async"
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <small class="slide-footnote">
+                  {slug === "music-albums"
+                    ? `Album matches cover ${musicRecap.albumMatchedEntries.toLocaleString("en-US")} of ${musicRecap.totalEntries.toLocaleString("en-US")} recorded plays.`
+                    : "Ranked by recorded plays on YouTube Music Topic channels."}
+                </small>
+                <small class="slide-footnote">{musicRecap.coverage}</small>
+              </div>
+              <ol class="music-ranking-list">
+                {entries.map((entry) => (
+                  <li
+                    value={
+                      entries.findIndex(({ plays }) => plays === entry.plays) +
+                      1
+                    }
+                  >
+                    <div class="music-ranking-row">
+                      <div>
+                        <strong>{entry.title}</strong>
+                        {"artist" in entry && <span>{entry.artist}</span>}
+                      </div>
+                      <span class="music-ranking-plays">
+                        {entry.plays.toLocaleString("en-US")} plays
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ))
+        }
+
+        <section
+          class="story-slide slide-watching"
+          data-story-slide="watching"
+          aria-labelledby="watching-title"
+          hidden={activeSlug !== "watching"}
+        >
+          <div class="screening-room" data-screening-room>
+            <header class="screening-heading">
+              <h2 id="watching-title">On my screen.</h2>
+              <small>
+                <strong
+                  >{
+                    isWatchingSample
+                      ? "Sample 2026 watch highlights"
+                      : "2026 watch highlights"
+                  }</strong
+                >
+              </small>
+            </header>
+            <dl class="screening-totals">
+              <div>
+                <dt>Film watches in my Letterboxd archive</dt>
+                <dd>{filmTotal?.toLocaleString("en-US") ?? "Unavailable"}</dd>
+              </div>
+              <div>
+                <dt>Anime completed on AniList</dt>
+                <dd>{animeTotal?.toLocaleString("en-US") ?? "Unavailable"}</dd>
+              </div>
+            </dl>
+            {
+              screenings.length > 0 ? (
+                <>
+                  <div class="screening-stage" aria-live="polite">
+                    {screenings.map(({ title, source, poster }, index) => (
+                      <article
+                        class="screening-feature"
+                        data-screening-feature
+                        hidden={index !== 0}
+                      >
+                        {poster && (
+                          <img
+                            class="screening-backdrop"
+                            src={poster}
+                            alt=""
+                            loading="lazy"
+                          />
+                        )}
+                        <div class="screening-poster">
+                          {poster && <img src={poster} alt="" loading="lazy" />}
+                        </div>
+                        <div class="screening-caption">
+                          <h3>{title}</h3>
+                          <span>
+                            {source === "Letterboxd"
+                              ? "Logged on Letterboxd"
+                              : "Completed on AniList"}
+                          </span>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                  {screenings.length > 1 && (
+                    <div
+                      class="screening-picker"
+                      data-screening-picker
+                      role="group"
+                      aria-label="Choose a film or anime"
+                    >
+                      {screenings.map(({ title, poster, source }, index) => (
+                        <button
+                          type="button"
+                          data-screening-choice
+                          aria-pressed={index === 0}
+                        >
+                          <span class="screening-thumb">
+                            {poster && (
+                              <img src={poster} alt="" loading="lazy" />
+                            )}
+                          </span>
+                          <span class="screening-choice-title">{title}</span>
+                          <span class="screening-choice-kind">
+                            {source === "Letterboxd" ? "Film" : "Anime"}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p>Watch highlights are pending.</p>
+              )
+            }
+          </div>
+        </section>
+
+        <section
+          class="story-slide slide-fitness"
+          data-story-slide="fitness"
+          aria-labelledby="fitness-title"
+          hidden={activeSlug !== "fitness"}
+        >
+          <div class="slide-copy">
+            <h2 id="fitness-title">Showing<br />up.</h2>
+            {
+              fitness?.workouts && fitnessCoverage ? (
+                <>
+                  <dl class="fitness-stats">
+                    <div>
+                      <dt>Logged workouts</dt>
+                      <dd>{fitness.workouts.toLocaleString("en-US")}</dd>
+                    </div>
+                    <div>
+                      <dt>Days I worked out</dt>
+                      <dd>{fitness.workoutDays.toLocaleString("en-US")}</dd>
+                    </div>
+                    <div class="fitness-top-type">
+                      <dt>
+                        {fitness.topTypes.length === 1
+                          ? "Most logged workout"
+                          : "Most logged workouts (tie)"}
+                      </dt>
+                      <dd>{fitness.topTypes.join(", ")}</dd>
+                    </div>
+                  </dl>
+                  <span class="slide-footnote">
+                    {isFitnessSample
+                      ? "Sample workout data"
+                      : "Apple Health archive"}{" "}
+                    · {fitnessCoverage}
+                  </span>
+                </>
+              ) : (
+                <p>
+                  {fitness
+                    ? "No workouts are logged in the 2026 archive."
+                    : "The workout archive is unavailable in this preview."}
+                </p>
+              )
+            }
+          </div>
+          <div class="fitness-art" aria-hidden="true">
+            <span class="fitness-ring fitness-ring-outer"></span>
+            <span class="fitness-ring fitness-ring-middle"></span>
+            <span class="fitness-ring fitness-ring-inner"></span>
+          </div>
+        </section>
+
+        <section
+          class="story-slide slide-trips"
+          data-story-slide="trips"
+          data-trip-scene
+          aria-labelledby="trips-title"
+          hidden={activeSlug !== "trips"}
+        >
+          <div class="trip-departure" data-trip-departure>
+            <div class="slide-copy">
+              <h2 id="trips-title">Away from home.</h2>
+              <p>One trip, one detail I still remember.</p>
+              <button
+                class="reveal-button trip-depart"
+                type="button"
+                data-trip-open
+                aria-controls="trip-arrival"
+                aria-expanded="false">Follow the route</button
+              >
+            </div>
+            <div class="trip-route" aria-hidden="true">
+              <div class="trip-track">
+                <span class="trip-line"></span>
+                <span class="trip-start"></span>
+                <span class="trip-stop" data-trip-stop></span>
+                <span class="trip-marker"></span>
+              </div>
+            </div>
+          </div>
+          <div class="trip-arrival" id="trip-arrival" data-trip-arrival hidden>
+            <div class="trip-photo">
+              <img
+                src="/wrapped/cape-hatteras-sample.webp"
+                width="1920"
+                height="1080"
+                alt="Sunrise over the Atlantic beyond the dunes at Cape Hatteras"
+                decoding="async"
+                loading="lazy"
+                data-trip-photo
+              />
+            </div>
+            <div class="trip-caption">
+              <div class="trip-place">
+                <h3 tabindex="-1" data-trip-place>Cape Hatteras</h3>
+                <p>November · Sample trip</p>
+              </div>
+              <p class="trip-memory">
+                We got up before sunrise and had the whole beach to ourselves.
+              </p>
+              <div class="trip-actions">
+                <button class="reveal-button" type="button" data-trip-close
+                  >Back to the route</button
+                >
+                <a
+                  href="https://commons.wikimedia.org/wiki/File:Autumn_Sunrise_(14943845957).jpg"
+                  target="_blank"
+                  rel="noreferrer">Photo by the National Park Service</a
+                >
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section
+          class="story-slide slide-projects"
+          data-story-slide="projects"
+          aria-labelledby="projects-title"
+          hidden={activeSlug !== "projects"}
+        >
+          <img
+            class="projects-image"
+            src="/videos/courtney-rohan-yoga.jpg"
+            alt=""
+          />
+          <div class="slide-copy">
+            <h2 id="projects-title">What I<br />made.</h2>
+            <p>A closer look at the things I chose to build and share.</p>
+            <span class="slide-footnote"
+              >Featured project shown as a visual example.</span
+            >
+          </div>
+        </section>
+
+        <section
+          class="story-slide slide-people"
+          data-story-slide="people"
+          aria-labelledby="people-title"
+          hidden={activeSlug !== "people"}
+        >
+          <div class="slide-copy">
+            <h2 id="people-title">The people<br />in it.</h2>
+            <p>
+              A place to thank the people who made this year lighter, warmer, or
+              more memorable.
+            </p>
+            <span class="slide-footnote"
+              >Names, photos, and stories are mine to choose later.</span
+            >
+          </div>
+        </section>
+
+        <section
+          class="story-slide slide-invitation"
+          data-story-slide="next-year"
+          aria-labelledby="invitation-title"
+          hidden={activeSlug !== "next-year"}
+        >
+          <div class="yearbook-intro">
+            <h2 id="invitation-title">Sign my yearbook.</h2>
+          </div>
+          <div class="yearbook-page" data-yearbook>
+            <form class="yearbook-form" data-yearbook-form hidden>
+              <h3>I was here.</h3>
+              <div class="signature-pad" data-signature-pad>
+                <canvas
+                  width="1000"
+                  height="300"
+                  aria-label="Draw a signature above the line"
+                  data-signature-canvas></canvas>
+                <label hidden data-signature-typed>
+                  <span class="sr-only">Type your signature</span>
+                  <input
+                    type="text"
+                    maxlength="40"
+                    autocomplete="off"
+                    placeholder="Type your signature"
+                    data-signature-input
+                  />
+                </label>
+              </div>
+              <fieldset class="yearbook-colors">
+                <legend>Ink color</legend>
+                <div class="yearbook-swatches">
+                  {
+                    SIGNATURE_INKS.map((ink) => (
+                      <label
+                        class="yearbook-swatch"
+                        title={ink.label}
+                        style={`--ink-swatch: ${ink.color}`}
+                      >
+                        <input
+                          type="radio"
+                          name="ink"
+                          value={ink.id}
+                          checked={ink.id === DEFAULT_SIGNATURE_INK}
+                          data-signature-ink
+                        />
+                        <span class="sr-only">{ink.label}</span>
+                      </label>
+                    ))
+                  }
+                </div>
+              </fieldset>
+              <div class="yearbook-actions">
+                <button class="yearbook-control" type="submit">
+                  <span
+                    class="portfolio-round-control portfolio-round-plus"
+                    aria-hidden="true"></span>
+                  <span>Sign yearbook</span>
+                </button>
+                <button
+                  class="yearbook-control"
+                  type="button"
+                  data-signature-mode
+                >
+                  <span class="portfolio-round-control" aria-hidden="true"
+                    >Aa</span
+                  >
+                  <span data-signature-mode-label>Type instead</span>
+                </button>
+                <button
+                  class="yearbook-control"
+                  type="button"
+                  data-signature-clear
+                >
+                  <span
+                    class="portfolio-round-control portfolio-round-dismiss"
+                    aria-hidden="true"></span>
+                  <span>Clear</span>
+                </button>
+              </div>
+              <small class="yearbook-guidance"
+                >Your signature will appear here after I approve it.</small
+              >
+            </form>
+            <p class="yearbook-status" role="status" data-yearbook-status></p>
+            <section
+              class="yearbook-gallery"
+              aria-labelledby="signature-gallery-title"
+            >
+              <h3 id="signature-gallery-title">Signatures</h3>
+              <p class="yearbook-status" role="status" data-gallery-status></p>
+              <ul class="signature-list" data-yearbook-gallery></ul>
+              <button
+                class="yearbook-control"
+                type="button"
+                data-yearbook-more
+                hidden
+              >
+                <span
+                  class="portfolio-round-control portfolio-round-plus"
+                  aria-hidden="true"></span>
+                <span data-yearbook-more-label>More signatures</span>
+              </button>
+            </section>
+            <noscript
+              ><p>Enable JavaScript to sign or view signatures.</p></noscript
+            >
+          </div>
+          <div class="yearbook-contact">
+            <p>Want to be part of the next one?</p>
+            <div class="yearbook-actions">
+              <a class="yearbook-control" href="mailto:bostonrohan@gmail.com">
+                <span class="portfolio-round-control" aria-hidden="true"
+                  ><Icon name="move-up-right" /></span
+                >
+                <span>Email</span>
+              </a>
+              <a
+                class="yearbook-control"
+                href="https://cal.com/bostonrohan"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <span class="portfolio-round-control" aria-hidden="true"
+                  ><Icon name="move-up-right" /></span
+                >
+                <span>Schedule a meeting</span>
+              </a>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <footer class="story-footer">
+        <a
+          class="story-control"
+          href={initialIndex ? chapterHref(initialIndex - 1) : undefined}
+          data-story-prev
+          aria-disabled={initialIndex === 0 ? "true" : undefined}
+        >
+          <span aria-hidden="true">←</span> Previous
+        </a>
+        <div class="story-counter" aria-live="polite">
+          <strong data-story-count
+            >{String(initialIndex + 1).padStart(2, "0")}</strong
+          >
+          / {String(chapters.length).padStart(2, "0")}
+          <span data-story-name>{chapters[initialIndex].title}</span>
+        </div>
+        <a
+          class="story-control story-next"
+          href={chapterHref(isLast ? 0 : initialIndex + 1)}
+          data-story-next
+        >
+          <span
+            >{isLast ? "Replay" : initialIndex === 0 ? "Start" : "Next"}</span
+          >
+          <span aria-hidden="true">→</span>
+        </a>
+      </footer>
+    </div>
+  </main>
+  <script>
+    import "../../scripts/wrapped/story.ts";
+  </script>
+</Layout>

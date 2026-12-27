@@ -25,7 +25,12 @@ export default defineConfig({
         authToken: import.meta.env.SENTRY_AUTH_TOKEN,
       },
     }),
-    sitemap(),
+    sitemap({
+      filter: (page) =>
+        !/^\/wrapped\/(designs|moderate|preview)(\/|$)/.test(
+          new URL(page).pathname,
+        ),
+    }),
     icon(),
     react(),
   ],

@@ -1,0 +1,55 @@
+.portfolio-open,
+.portfolio-close button,
+.portfolio-round-control {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 50%;
+  background: #272832;
+  color: #fff;
+}
+
+.portfolio-open::before,
+.portfolio-open::after,
+.portfolio-close button::before,
+.portfolio-close button::after,
+.portfolio-round-plus::before,
+.portfolio-round-plus::after,
+.portfolio-round-dismiss::before,
+.portfolio-round-dismiss::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: 0.75rem;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  content: "";
+}
+
+.portfolio-open::after,
+.portfolio-round-plus::after {
+  transform: rotate(90deg);
+}
+
+.portfolio-close button::before,
+.portfolio-round-dismiss::before {
+  transform: rotate(45deg);
+}
+
+.portfolio-close button::after,
+.portfolio-round-dismiss::after {
+  transform: rotate(-45deg);
+}
+
+.portfolio-tile:hover .portfolio-open,
+.portfolio-close button:hover,
+.yearbook-control:is(:hover, :focus-visible) .portfolio-round-control {
+  background: #fff;
+  color: #15161a;
+}

@@ -1,0 +1,697 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import "../../styles/portfolio.css";
+
+export const prerender = true;
+
+const sections = ["Music", "Films & anime", "Fitness", "Projects", "Moments"];
+---
+
+<Layout
+  noindex
+  title="Wrapped design studies · Boston Rohan"
+  description="Three early design studies for Boston Rohan's yearly Wrapped."
+>
+  <main class="index-page wrapped-studies">
+    <header class="study-header">
+      <a href="/" class="study-back">← Boston Rohan</a>
+      <div class="study-heading">
+        <div>
+          <h1>Wrapped,<br />in my own words.</h1>
+          <p>Three ways a year could unfold on this site.</p>
+          <a class="study-launch" href="/wrapped/preview/"
+            >Open the full-screen story →</a
+          >
+        </div>
+        <span class="study-year">2026 / design studies</span>
+      </div>
+      <nav class="study-nav" aria-label="Design studies">
+        <a href="#tiles">01 &nbsp; Tiles</a>
+        <a href="#story">02 &nbsp; Story</a>
+        <a href="#index">03 &nbsp; Index</a>
+      </nav>
+    </header>
+
+    <section class="study" id="tiles" aria-labelledby="tiles-title">
+      <div class="study-intro">
+        <span>01 / familiar entry</span>
+        <div>
+          <h2 id="tiles-title">A year at a glance</h2>
+          <p>
+            The homepage grid becomes the opening. Each tile reveals one part of
+            the year; the deeper story begins when you open it.
+          </p>
+        </div>
+      </div>
+      <div class="study-preview tile-preview" aria-label="Tile layout preview">
+        <div class="tile tile-lead">
+          <img src="/side-profile.jpeg" alt="" />
+          <div class="tile-copy">
+            <span>Boston Rohan / 2026</span>
+            <strong>A year in<br />the making.</strong>
+          </div>
+        </div>
+        <div class="tile tile-music">
+          <div class="record" aria-hidden="true"><i></i></div>
+          <div class="tile-copy">
+            <strong>Music</strong><span>What stayed on repeat</span>
+          </div>
+        </div>
+        <div class="tile tile-film">
+          <div class="tile-copy">
+            <strong>Films & anime</strong><span>What I watched</span>
+          </div>
+        </div>
+        <div class="tile tile-motion">
+          <div class="tile-copy">
+            <strong>Fitness</strong><span>How I moved</span>
+          </div>
+        </div>
+        <div class="tile tile-made">
+          <img src="/videos/courtney-rohan-yoga.jpg" alt="" />
+          <div class="tile-copy">
+            <strong>Projects</strong><span>What I made</span>
+          </div>
+        </div>
+        <div class="tile tile-moments">
+          <div class="tile-copy">
+            <strong>Moments</strong><span>The parts I want to remember</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="study" id="story" aria-labelledby="story-title">
+      <div class="study-intro">
+        <span>02 / paced reveal</span>
+        <div>
+          <h2 id="story-title">One thing at a time</h2>
+          <p>
+            The same content gets more room to breathe. A simple chapter rail
+            keeps the momentum of Wrapped without borrowing its visual style.
+          </p>
+        </div>
+      </div>
+      <div
+        class="study-preview story-preview"
+        aria-label="Story layout preview"
+      >
+        <div class="story-top"><span>Boston Rohan</span><span>2026</span></div>
+        <div class="story-main">
+          <div class="story-rail" aria-label="Preview chapters">
+            {
+              sections.map((section, index) => (
+                <span class:list={[index === 0 && "is-current"]}>
+                  {String(index + 1).padStart(2, "0")} {section}
+                </span>
+              ))
+            }
+          </div>
+          <div class="story-panel">
+            <div class="story-visual" aria-hidden="true">
+              <div class="record"><i></i></div>
+            </div>
+            <div class="story-caption">
+              <span>Music / the soundtrack</span>
+              <h3>What did this year sound like?</h3>
+              <p>
+                Artists, albums, and songs will live here when the story is
+                connected to listening history.
+              </p>
+              <div class="story-controls">
+                <span>Music</span><span>Next: Films & anime →</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="study" id="index" aria-labelledby="index-title">
+      <div class="study-intro">
+        <span>03 / open exploration</span>
+        <div>
+          <h2 id="index-title">The year as an index</h2>
+          <p>
+            Less presentation, more discovery. Visitors choose a subject and
+            explore it at their own pace, like the detail views already on the
+            site.
+          </p>
+        </div>
+      </div>
+      <div
+        class="study-preview index-preview"
+        aria-label="Index layout preview"
+      >
+        <div class="index-cover">
+          <span>Boston Rohan / Wrapped</span>
+          <strong>2026</strong>
+          <p>Music, media, movement, things made, and the moments between.</p>
+        </div>
+        <div class="index-list">
+          {
+            sections.map((section, index) => (
+              <div class="index-row">
+                <span>{String(index + 1).padStart(2, "0")}</span>
+                <strong>{section}</strong>
+                <span aria-hidden="true">↗</span>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+    </section>
+
+    <footer class="study-footer">
+      <p>
+        These are layout studies. The final page will use real data and writing.
+      </p>
+      <a href="/wrapped/preview/">Open the full-screen story →</a>
+    </footer>
+  </main>
+</Layout>
+
+<style>
+  .study-launch {
+    display: inline-block;
+    margin-top: 20px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    background: #f0eee8;
+    color: #111214;
+    font-weight: 600;
+  }
+  :global(body:has(.wrapped-studies)) {
+    background: #111214;
+  }
+  :global(.site-shell:has(.wrapped-studies)) {
+    width: 100%;
+  }
+  .wrapped-studies {
+    display: block;
+    max-width: 1600px;
+    padding: clamp(20px, 4vw, 64px);
+  }
+  .study-header {
+    padding-bottom: 38px;
+    border-bottom: 1px solid #343538;
+  }
+  .study-back,
+  .study-year,
+  .study-nav,
+  .study-intro > span,
+  .tile-copy span,
+  .story-top,
+  .story-rail,
+  .story-caption > span,
+  .story-controls,
+  .index-cover > span,
+  .index-row > span,
+  .study-footer {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  }
+  .study-back {
+    display: inline-block;
+    color: #7899ff !important;
+    font-size: 0.8rem;
+    margin-bottom: clamp(42px, 6vw, 90px);
+  }
+  .study-heading {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+  h1 {
+    font-size: clamp(3.2rem, 8.5vw, 8rem);
+    font-weight: 400;
+    letter-spacing: -0.075em;
+    line-height: 0.87;
+  }
+  .study-heading p {
+    color: #b9b9be;
+    font-size: 1.1rem;
+    margin-top: 28px;
+  }
+  .study-year {
+    color: #8f9094;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+  .study-nav {
+    display: flex;
+    gap: 28px;
+    margin-top: 55px;
+    font-size: 0.76rem;
+  }
+  .study-nav a {
+    padding-bottom: 8px;
+    border-bottom: 1px solid #52545b;
+  }
+  .study-nav a:hover,
+  .study-nav a:focus-visible {
+    color: #7899ff;
+    border-color: #7899ff;
+  }
+  .study {
+    padding: clamp(72px, 10vw, 148px) 0 0;
+    scroll-margin-top: 30px;
+  }
+  .study-intro {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+    margin-bottom: 26px;
+  }
+  .study-intro > span {
+    color: #8f9094;
+    font-size: 0.72rem;
+    padding-top: 10px;
+  }
+  h2 {
+    font-size: clamp(2.5rem, 5vw, 5rem);
+    font-weight: 400;
+    letter-spacing: -0.055em;
+    line-height: 1;
+  }
+  .study-intro p {
+    color: #b9b9be;
+    max-width: 60ch;
+    line-height: 1.5;
+    margin-top: 16px;
+  }
+  .study-preview {
+    overflow: hidden;
+    border-radius: 22px;
+    background: #191a1d;
+    min-height: 600px;
+  }
+  .tile-preview {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(240px, 1fr));
+    gap: 12px;
+    padding: 12px;
+  }
+  .tile {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: end;
+    padding: clamp(18px, 2vw, 30px);
+    border-radius: 18px;
+    background: #24282a;
+    min-height: 240px;
+    isolation: isolate;
+  }
+  .tile::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(0deg, #0b0d11 0%, transparent 75%);
+  }
+  .tile img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: -2;
+  }
+  .tile-lead {
+    grid-column: span 2;
+    grid-row: span 2;
+    background: #191c20;
+  }
+  .tile-lead img {
+    width: 78%;
+    left: auto;
+    object-position: 48% 40%;
+  }
+  .tile-lead::after {
+    background: linear-gradient(
+        90deg,
+        #191c20 6%,
+        #191c20bb 39%,
+        transparent 95%
+      ),
+      linear-gradient(0deg, #0b0d11, transparent 62%);
+  }
+  .tile-copy {
+    display: grid;
+    gap: 6px;
+  }
+  .tile-copy strong {
+    font-size: clamp(1.4rem, 2.4vw, 2.6rem);
+    letter-spacing: -0.045em;
+    line-height: 0.98;
+  }
+  .tile-copy span {
+    font-size: 0.71rem;
+    color: #d1d1d8;
+  }
+  .tile-lead .tile-copy {
+    align-self: end;
+    gap: 20px;
+  }
+  .tile-lead .tile-copy strong {
+    font-size: clamp(3rem, 5vw, 6rem);
+    font-weight: 600;
+  }
+  .tile-lead .tile-copy span {
+    order: -1;
+  }
+  .tile-music {
+    grid-column: span 1;
+    background: #2b2339;
+  }
+  .tile-film {
+    grid-column: span 2;
+    background: #293b53;
+  }
+  .tile-motion {
+    grid-column: span 1;
+    background: #48251e;
+  }
+  .tile-made {
+    grid-column: span 2;
+    background: #24282a;
+  }
+  .tile-made img {
+    object-fit: cover;
+    opacity: 0.78;
+  }
+  .tile-moments {
+    grid-column: span 2;
+    background: #23203b;
+  }
+  .record {
+    width: min(80%, 220px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: repeating-radial-gradient(
+      circle,
+      #16131a 0 3px,
+      #2e2731 4px 5px,
+      #16131a 6px 9px
+    );
+    display: grid;
+    place-items: center;
+    box-shadow: 16px 22px 35px #0006;
+  }
+  .record i {
+    width: 30%;
+    aspect-ratio: 1;
+    background: #ed7650;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+  }
+  .record i::after {
+    content: "";
+    width: 9%;
+    aspect-ratio: 1;
+    background: #16131a;
+    border-radius: 50%;
+  }
+  .tile-music .record {
+    position: absolute;
+    right: -20%;
+    top: -25%;
+    opacity: 0.78;
+  }
+  .story-preview {
+    padding: clamp(20px, 3vw, 44px);
+  }
+  .story-top {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid #43444a;
+    padding-bottom: 18px;
+    color: #b9b9be;
+    font-size: 0.75rem;
+  }
+  .story-main {
+    display: grid;
+    grid-template-columns: minmax(130px, 210px) minmax(0, 1fr);
+    gap: clamp(24px, 5vw, 80px);
+    margin-top: 36px;
+    min-height: 500px;
+  }
+  .story-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    font-size: 0.74rem;
+    color: #777a80;
+  }
+  .story-rail .is-current {
+    color: #ed7650;
+  }
+  .story-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    background: #23203b;
+    border-radius: 18px;
+    overflow: hidden;
+  }
+  .story-visual {
+    display: grid;
+    place-items: center;
+    background: #2b2339;
+    min-height: 400px;
+  }
+  .story-visual .record {
+    width: min(60%, 280px);
+  }
+  .story-caption {
+    display: flex;
+    flex-direction: column;
+    justify-content: end;
+    padding: clamp(24px, 3vw, 50px);
+  }
+  .story-caption > span {
+    color: #b6c4ff;
+    font-size: 0.75rem;
+  }
+  h3 {
+    font-size: clamp(2.2rem, 4vw, 4.8rem);
+    font-weight: 500;
+    letter-spacing: -0.05em;
+    line-height: 0.98;
+    margin-top: 22px;
+  }
+  .story-caption p {
+    color: #cacad3;
+    line-height: 1.5;
+    max-width: 40ch;
+    margin-top: 25px;
+  }
+  .story-controls {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    border-top: 1px solid #767080;
+    margin-top: 60px;
+    padding-top: 16px;
+    font-size: 0.72rem;
+  }
+  .index-preview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .index-cover {
+    display: flex;
+    flex-direction: column;
+    justify-content: end;
+    padding: clamp(28px, 4vw, 64px);
+    background: #241e27;
+    min-height: 610px;
+  }
+  .index-cover > span {
+    color: #b6c4ff;
+    font-size: 0.76rem;
+  }
+  .index-cover strong {
+    font-size: clamp(7rem, 17vw, 18rem);
+    font-weight: 400;
+    line-height: 0.8;
+    letter-spacing: -0.09em;
+    margin: 32px 0;
+  }
+  .index-cover p {
+    max-width: 35ch;
+    color: #d0ccd1;
+    line-height: 1.5;
+  }
+  .index-list {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: clamp(22px, 4vw, 62px);
+  }
+  .index-row {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) 20px;
+    gap: 15px;
+    align-items: center;
+    border-bottom: 1px solid #43444a;
+    padding: 23px 0;
+  }
+  .index-row:first-child {
+    border-top: 1px solid #43444a;
+  }
+  .index-row > span {
+    color: #8f9094;
+    font-size: 0.72rem;
+  }
+  .index-row strong {
+    font-size: clamp(1.5rem, 3vw, 3rem);
+    font-weight: 500;
+    letter-spacing: -0.045em;
+  }
+  .study-footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    border-top: 1px solid #343538;
+    color: #8f9094;
+    font-size: 0.72rem;
+    margin-top: 130px;
+    padding-top: 22px;
+  }
+  .study-footer a {
+    color: #7899ff;
+  }
+  @media (max-width: 900px) {
+    .study-intro {
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    .tile-preview {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: auto;
+    }
+    .tile-lead {
+      grid-column: span 2;
+      grid-row: auto;
+      min-height: 430px;
+    }
+    .tile-music,
+    .tile-film,
+    .tile-motion,
+    .tile-made,
+    .tile-moments {
+      grid-column: span 1;
+    }
+    .tile-moments {
+      grid-column: span 2;
+    }
+    .story-main {
+      grid-template-columns: 1fr;
+    }
+    .story-rail {
+      flex-direction: row;
+      overflow: auto;
+      white-space: nowrap;
+      padding-bottom: 8px;
+    }
+    .story-panel {
+      min-height: 500px;
+    }
+  }
+  @media (max-width: 620px) {
+    .study-heading {
+      display: block;
+    }
+    h1 {
+      font-size: clamp(3.2rem, 13vw, 5rem);
+    }
+    .study-heading p {
+      font-size: 0.96rem;
+    }
+    .study-year {
+      display: block;
+      margin-top: 22px;
+    }
+    .study-nav {
+      gap: 14px;
+      overflow-x: auto;
+      white-space: nowrap;
+      margin-top: 36px;
+    }
+    .study {
+      padding-top: 82px;
+    }
+    .study-preview {
+      border-radius: 18px;
+    }
+    .tile-preview {
+      gap: 8px;
+      padding: 8px;
+    }
+    .tile {
+      min-height: 180px;
+      padding: 15px;
+      border-radius: 13px;
+    }
+    .tile-lead {
+      min-height: 360px;
+    }
+    .tile-copy strong {
+      font-size: 1.25rem;
+    }
+    .tile-lead .tile-copy strong {
+      font-size: 3.4rem;
+    }
+    .tile-copy span {
+      font-size: 0.63rem;
+    }
+    .story-preview {
+      padding: 18px;
+    }
+    .story-main {
+      gap: 22px;
+    }
+    .story-panel {
+      grid-template-columns: 1fr;
+    }
+    .story-visual {
+      min-height: 250px;
+    }
+    .story-caption {
+      min-height: 300px;
+    }
+    .story-controls {
+      margin-top: 35px;
+    }
+    .index-preview {
+      grid-template-columns: 1fr;
+    }
+    .index-cover {
+      min-height: 330px;
+    }
+    .index-cover strong {
+      font-size: 8rem;
+    }
+    .index-list {
+      padding: 26px;
+    }
+    .study-footer {
+      display: block;
+      margin-top: 85px;
+    }
+    .study-footer a {
+      display: inline-block;
+      margin-top: 14px;
+    }
+  }
+</style>
