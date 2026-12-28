@@ -38,6 +38,28 @@ previews without a database skip migrations. If a preview applies migrations
 during its build, it requires a separate `TURSO_MIGRATION_AUTH_TOKEN` for its
 test database.
 
+## Preview migrations
+
+Use a dedicated Turso database for Vercel Preview. Create a GitHub environment
+named `preview-migrations` and add these environment secrets:
+
+- `TURSO_WRAPPED_DATABASE_URL` for the Preview database.
+- `TURSO_MIGRATION_AUTH_TOKEN` scoped to that database with the migration
+  permissions used in `migrate-production.mjs`. Renew the token before running
+  the workflow if it has expired.
+
+Keep the Preview database URL and runtime token in Vercel. Set
+`TURSO_MIGRATIONS_MANAGED_EXTERNALLY=1` for Preview and keep the Preview
+migration token in GitHub. The workflow must first exist on the default branch
+to accept manual dispatches.
+
+When a branch changes the schema, open **Actions → Preview migrations → Run
+workflow**, select that branch, and wait for success. The summary identifies
+the migrated commit. Redeploy that commit in Vercel Preview afterward. Vercel
+can still deploy automatically on push, so a Preview deployment may arrive
+before its migration. Keep migrations compatible with other previews that use
+the same database.
+
 ## Production releases
 
 1. In GitHub **Settings → Environments**, create `production-migrations` and

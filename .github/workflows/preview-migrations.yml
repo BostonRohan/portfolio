@@ -1,0 +1,50 @@
+name: Preview migrations
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Apply Preview database migrations
+    environment: preview-migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out selected commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          run_install: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply Preview migrations
+        env:
+          TURSO_WRAPPED_DATABASE_URL: ${{ secrets.TURSO_WRAPPED_DATABASE_URL }}
+          TURSO_MIGRATION_AUTH_TOKEN: ${{ secrets.TURSO_MIGRATION_AUTH_TOKEN }}
+        run: |
+          if [[ "$TURSO_WRAPPED_DATABASE_URL" != libsql://* || -z "$TURSO_MIGRATION_AUTH_TOKEN" ]]; then
+            echo "::error::Set the Preview Turso database URL and migration token in the preview-migrations environment."
+            exit 1
+          fi
+          node scripts/turso/migrate.mjs --safe-errors
+          printf 'Preview migrations succeeded for `%s`.\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
