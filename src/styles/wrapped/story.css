@@ -989,11 +989,41 @@ body:has(.wrapped-story) {
   --workout-second: #b5db6c;
   --workout-third: #77baf0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-content: safe center;
-  align-items: center;
-  gap: clamp(18px, 4vw, 48px);
   background: #241720;
+}
+
+.fitness-recap {
+  display: grid;
+  gap: clamp(22px, 4dvh, 42px) clamp(32px, 7vw, 104px);
+  width: min(100%, 1080px);
+  margin-inline: auto;
+}
+
+.fitness-breakdown {
+  display: grid;
+  gap: clamp(14px, 2.8dvh, 26px);
+}
+
+@media (min-width: 721px) {
+  .fitness-recap:has(.fitness-breakdown) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "intro breakdown" "summary breakdown";
+  }
+
+  .fitness-recap:has(.fitness-breakdown) .fitness-intro {
+    grid-area: intro;
+    align-self: end;
+  }
+
+  .fitness-breakdown {
+    grid-area: breakdown;
+    align-self: center;
+  }
+
+  .fitness-recap:has(.fitness-breakdown) .fitness-summary {
+    grid-area: summary;
+  }
 }
 
 .slide-fitness h2 {
@@ -1001,7 +1031,7 @@ body:has(.wrapped-story) {
 }
 
 .fitness-time {
-  margin-top: clamp(12px, 2dvh, 22px);
+  margin-top: clamp(18px, 4dvh, 36px);
 }
 
 .fitness-time > strong {
@@ -1019,17 +1049,24 @@ body:has(.wrapped-story) {
 
 .fitness-time-breakdown {
   display: grid;
-  gap: 5px;
-  max-width: 370px;
-  margin: 12px 0 0;
+  gap: 0;
+  width: min(100%, 420px);
+  margin: 0 auto;
 }
 
 .fitness-time-breakdown > div {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 8px;
+  gap: 12px;
+  padding-block: 8px;
+  border-bottom: 1px solid #ffffff26;
   --workout-color: var(--workout-first);
+}
+
+.fitness-time-breakdown dt,
+.fitness-top-type dd {
+  overflow-wrap: anywhere;
 }
 
 .fitness-time-breakdown dt::before {
@@ -1061,9 +1098,11 @@ body:has(.wrapped-story) {
 .fitness-stats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 20px;
-  max-width: 370px;
-  margin: clamp(18px, 3vw, 32px) 0 0;
+  gap: 18px 24px;
+  max-width: 420px;
+  margin: 0;
+  padding-top: clamp(14px, 2.5dvh, 24px);
+  border-top: 1px solid #ffffff26;
 }
 
 .fitness-stats > div {
@@ -1100,7 +1139,7 @@ body:has(.wrapped-story) {
   position: relative;
   display: grid;
   place-items: center;
-  width: min(100%, 500px);
+  width: min(100%, clamp(190px, 43dvh, 380px));
   aspect-ratio: 1;
   justify-self: center;
   --ring-width: clamp(8px, 1.8vw, 24px);
@@ -1965,10 +2004,6 @@ body:has(.wrapped-story) {
   .slide-hint {
     margin-top: 26px;
   }
-  .slide-fitness {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
   .slide-music,
   .trip-departure {
     grid-template-columns: minmax(0, 1fr);
@@ -2044,10 +2079,21 @@ body:has(.wrapped-story) {
     font-size: clamp(2rem, 9vw, 3.5rem);
   }
 
+  .fitness-breakdown {
+    grid-template-columns: clamp(76px, 25vw, 142px) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(14px, 4vw, 26px);
+  }
+
   .fitness-art {
-    grid-row: 1;
-    width: clamp(84px, 21dvh, 175px);
-    --ring-width: clamp(6px, 3vw, 12px);
+    width: 100%;
+    --ring-width: clamp(6px, 2.3vw, 12px);
+  }
+
+  .fitness-time-breakdown > div {
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    padding-block: 6px;
   }
 
   .projects-image {

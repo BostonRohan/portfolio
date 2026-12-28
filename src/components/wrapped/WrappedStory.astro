@@ -485,79 +485,87 @@ const isLast = initialIndex === chapters.length - 1;
           aria-labelledby="fitness-title"
           hidden={activeSlug !== "fitness"}
         >
-          <div class="slide-copy">
-            <h2 id="fitness-title">Showing<br />up.</h2>
+          <div class="fitness-recap">
+            <div class="fitness-intro">
+              <h2 id="fitness-title">Showing up.</h2>
+              {
+                workoutTime > 0 && (
+                  <div class="fitness-time">
+                    <strong>{formatWorkoutTime(workoutTime)}</strong>
+                    <span>Total recorded workout time</span>
+                  </div>
+                )
+              }
+            </div>
             {
-              fitness?.workouts && fitnessCoverage ? (
-                <>
-                  {workoutTime > 0 && (
-                    <div class="fitness-time">
-                      <strong>{formatWorkoutTime(workoutTime)}</strong>
-                      <span>Total recorded workout time</span>
-                      <dl
-                        class="fitness-time-breakdown"
-                        aria-label="Share of recorded workout time"
-                      >
-                        {fitnessRings.map(({ workoutType, seconds }) => (
-                          <div>
-                            <dt>{workoutType}</dt>
-                            <dd>
-                              {formatWorkoutTime(seconds)} ·{" "}
-                              {Math.round((seconds / workoutTime) * 100)}%
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </div>
-                  )}
-                  <dl class="fitness-stats">
-                    <div>
-                      <dt>Logged workouts</dt>
-                      <dd>{fitness.workouts.toLocaleString("en-US")}</dd>
-                    </div>
-                    <div>
-                      <dt>Days I worked out</dt>
-                      <dd>{fitness.workoutDays.toLocaleString("en-US")}</dd>
-                    </div>
-                    <div class="fitness-top-type">
-                      <dt>
-                        {fitness.topTypes.length === 1
-                          ? "Most logged workout"
-                          : "Most logged workouts (tie)"}
-                      </dt>
-                      <dd>{fitness.topTypes.join(", ")}</dd>
-                    </div>
+              fitnessRings.length > 0 && (
+                <div class="fitness-breakdown">
+                  <div class="fitness-art" aria-hidden="true">
+                    {fitnessRings.map(({ seconds }) => (
+                      <span
+                        class="fitness-ring"
+                        style={`--ring-share: ${(seconds / workoutTime) * 100}%`}
+                      />
+                    ))}
+                  </div>
+                  <dl
+                    class="fitness-time-breakdown"
+                    aria-label="Share of recorded workout time"
+                  >
+                    {fitnessRings.map(({ workoutType, seconds }) => (
+                      <div>
+                        <dt>{workoutType}</dt>
+                        <dd>
+                          {formatWorkoutTime(seconds)} ·{" "}
+                          {Math.round((seconds / workoutTime) * 100)}%
+                        </dd>
+                      </div>
+                    ))}
                   </dl>
-                  <span class="slide-footnote">
-                    {isFitnessSample
-                      ? "Sample workout data"
-                      : "Apple Health archive"}{" "}
-                    · {fitnessCoverage}
-                    {fitness.workoutsWithDuration < fitness.workouts &&
-                      ` · Durations recorded for ${fitness.workoutsWithDuration} of ${fitness.workouts} workouts`}
-                  </span>
-                </>
-              ) : (
-                <p>
-                  {fitness
-                    ? "No workouts are logged in the 2026 archive."
-                    : "The workout archive is unavailable in this preview."}
-                </p>
+                </div>
               )
             }
+            <div class="fitness-summary">
+              {
+                fitness?.workouts && fitnessCoverage ? (
+                  <>
+                    <dl class="fitness-stats">
+                      <div>
+                        <dt>Logged workouts</dt>
+                        <dd>{fitness.workouts.toLocaleString("en-US")}</dd>
+                      </div>
+                      <div>
+                        <dt>Days I worked out</dt>
+                        <dd>{fitness.workoutDays.toLocaleString("en-US")}</dd>
+                      </div>
+                      <div class="fitness-top-type">
+                        <dt>
+                          {fitness.topTypes.length === 1
+                            ? "Most logged workout"
+                            : "Most logged workouts (tie)"}
+                        </dt>
+                        <dd>{fitness.topTypes.join(", ")}</dd>
+                      </div>
+                    </dl>
+                    <span class="slide-footnote">
+                      {isFitnessSample
+                        ? "Sample workout data"
+                        : "Apple Health archive"}{" "}
+                      · {fitnessCoverage}
+                      {fitness.workoutsWithDuration < fitness.workouts &&
+                        ` · Durations recorded for ${fitness.workoutsWithDuration} of ${fitness.workouts} workouts`}
+                    </span>
+                  </>
+                ) : (
+                  <p>
+                    {fitness
+                      ? "No workouts are logged in the 2026 archive."
+                      : "The workout archive is unavailable in this preview."}
+                  </p>
+                )
+              }
+            </div>
           </div>
-          {
-            fitnessRings.length > 0 && (
-              <div class="fitness-art" aria-hidden="true">
-                {fitnessRings.map(({ seconds }) => (
-                  <span
-                    class="fitness-ring"
-                    style={`--ring-share: ${(seconds / workoutTime) * 100}%`}
-                  />
-                ))}
-              </div>
-            )
-          }
         </section>
 
         <section
