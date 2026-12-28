@@ -33,7 +33,7 @@ export function initializeLiveActivity() {
 
   let lastHeard = "";
   let listeningInitialized = false;
-  function renderListening(mode, label) {
+  function renderListening({ mode, label, track }, latestTrack) {
     document.querySelectorAll("[data-listening-mode]").forEach((element) => {
       if (element.tagName === "SPAN") element.hidden = !mode;
       element.textContent =
@@ -43,6 +43,33 @@ export function initializeLiveActivity() {
       if (element.textContent !== label) element.textContent = label;
       element.title = label;
     });
+
+    const featureMode = document.querySelector("[data-listening-feature-mode]");
+    const title = document.querySelector("[data-listening-feature-title]");
+    const credit = document.querySelector("[data-listening-feature-credit]");
+    const artwork = document.querySelector("[data-listening-art]");
+    if (!featureMode || !title || !credit || !artwork) return;
+
+    featureMode.hidden = !mode;
+    if (featureMode.textContent.trim() !== mode) featureMode.textContent = mode;
+    if (!latestTrack && track) return;
+
+    const nextTitle = latestTrack?.name || label;
+    const nextCredit = [latestTrack?.artist, latestTrack?.album]
+      .filter(Boolean)
+      .join(" · ");
+    const nextArt = latestTrack?.image
+      ? `/api/media-image?url=${encodeURIComponent(latestTrack.image)}`
+      : null;
+    if (title.textContent.trim() !== nextTitle) title.textContent = nextTitle;
+    if (credit.textContent.trim() !== nextCredit)
+      credit.textContent = nextCredit;
+    credit.hidden = !nextCredit;
+    if (nextArt !== artwork.getAttribute("src")) {
+      artwork.hidden = !nextArt;
+      if (nextArt) artwork.setAttribute("src", nextArt);
+      else artwork.removeAttribute("src");
+    }
   }
 
   async function refreshListening() {
@@ -56,10 +83,10 @@ export function initializeLiveActivity() {
       if (data.error) throw new Error("Listening history unavailable");
       const next = listeningState(data);
       lastHeard = next.track;
-      renderListening(next.mode, next.label);
+      renderListening(next, data.track || data.lastPlayed);
     } catch {
       const fallback = listeningState(null, lastHeard);
-      renderListening(fallback.mode, fallback.label);
+      renderListening(fallback);
     } finally {
       isListeningLoading = false;
     }
@@ -80,6 +107,13 @@ export function initializeLiveActivity() {
       ".portfolio-music [data-listening-mode]",
     );
     lastHeard = mode?.textContent.trim() ? initial.textContent.trim() : "";
+    const artwork = document.querySelector("[data-listening-art]");
+    if (artwork) {
+      artwork.addEventListener("error", () => {
+        artwork.hidden = true;
+      });
+      if (artwork.complete && !artwork.naturalWidth) artwork.hidden = true;
+    }
     listeningInitialized = true;
     if (!document.hidden) void refreshListening();
   }

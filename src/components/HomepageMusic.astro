@@ -7,12 +7,14 @@ import { setServerIslandCache } from "../utils/serverIslandCache.ts";
 const lastfmData = await fetchLastfmData({
   apiKey: import.meta.env.LASTFM_API_KEY,
   username: import.meta.env.LASTFM_USERNAME || musicProfile.lastfmUsername,
-  recentTrackLimit: 1,
+  recentTrackLimit: 4,
   topArtistLimit: 3,
-  topAlbumLimit: 3,
+  topAlbumLimit: 0,
+  includeWeeklyArtists: true,
 });
 setServerIslandCache(Astro.locals, 300, !lastfmData.error);
-const initialTrack = lastfmData.recentTracks.find((track) => track.name);
+const tracks = lastfmData.recentTracks.filter((track) => track.name);
+const [initialTrack] = tracks;
 const initialListeningMode = initialTrack?.nowPlaying
   ? "Now playing"
   : initialTrack
@@ -20,8 +22,25 @@ const initialListeningMode = initialTrack?.nowPlaying
     : "";
 const initialListeningLabel = initialTrack
   ? [initialTrack.name, initialTrack.artist].filter(Boolean).join(" — ")
-  : "Listening history unavailable";
-const currentAlbum = lastfmData.topAlbums[0];
+  : lastfmData.error
+    ? "Listening history unavailable"
+    : "No listening history yet";
+const recentTracks = tracks.filter((track) => !track.nowPlaying).slice(0, 3);
+const albumArt = initialTrack?.image
+  ? `/api/media-image?url=${encodeURIComponent(initialTrack.image)}`
+  : undefined;
+const featureCredit = [initialTrack?.artist, initialTrack?.album]
+  .filter(Boolean)
+  .join(" · ");
+const formatPlayDate = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+const artistPeriods = [
+  { id: "7", artists: lastfmData.weeklyTopArtists },
+  { id: "30", artists: lastfmData.topArtists },
+];
 ---
 
 <button
@@ -56,28 +75,167 @@ const currentAlbum = lastfmData.topAlbums[0];
     <div class="index-section-heading">
       <h2 id="listening-title">Listening</h2>
     </div>
-    <div class="portfolio-media-rows">
-      <div class="portfolio-media-row">
-        <h3 data-listening-mode>
-          {initialListeningMode || "Recent activity"}
-        </h3>
-        <p data-live-listening aria-live="polite">
-          {initialListeningLabel}
-        </p>
-        <a href={musicProfile.lastfmUrl} target="_blank" rel="noreferrer"
-          >Last.fm <span aria-hidden="true">↗</span></a
-        >
+    <div
+      class="grid grid-cols-[clamp(4.5rem,18vw,8rem)_minmax(0,1fr)] items-center gap-4"
+    >
+      <div
+        class="relative grid aspect-square place-items-center overflow-hidden rounded-xl bg-[#322939]"
+        aria-hidden="true"
+      >
+        <span
+          class="size-3/4 rounded-full bg-[radial-gradient(circle,#302733_3%,#cb99b3_4%_19%,#27212b_20%_28%,transparent_29%),repeating-radial-gradient(circle,#27212b_0_2px,#3d3342_3px_4px)]"
+        ></span>
+        <img
+          data-listening-art
+          src={albumArt}
+          hidden={!albumArt}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          class="absolute inset-0 size-full object-cover"
+        />
       </div>
-      {
-        currentAlbum && (
-          <div class="portfolio-media-row">
-            <h3>Top album</h3>
-            <p>
-              {currentAlbum.name} · {currentAlbum.artist}
-            </p>
-          </div>
-        )
-      }
+      <div class="min-w-0 [overflow-wrap:anywhere]" aria-live="polite">
+        <p
+          class="mb-1 text-xs text-[#cbc2d0]"
+          data-listening-feature-mode
+          hidden={!initialListeningMode}
+        >
+          {initialListeningMode}
+        </p>
+        <h3
+          class="text-[clamp(1.25rem,4vw,2rem)] leading-tight font-semibold tracking-tight"
+          data-listening-feature-title
+        >
+          {initialTrack?.name || initialListeningLabel}
+        </h3>
+        <p
+          class="mt-1 text-sm text-[#cbc2d0]"
+          data-listening-feature-credit
+          hidden={!featureCredit}
+        >
+          {featureCredit}
+        </p>
+      </div>
     </div>
+
+    <div class="mt-6 grid gap-5 min-[560px]:grid-cols-2">
+      <section aria-labelledby="recent-listening-title">
+        <h3 id="recent-listening-title" class="text-sm font-semibold">
+          Recent tracks
+        </h3>
+        {
+          recentTracks.length ? (
+            <ul class="mt-2 list-none divide-y divide-white/15 p-0">
+              {recentTracks.map((track) => {
+                const playedAt = track.playedAtTimestamp
+                  ? new Date(track.playedAtTimestamp * 1000)
+                  : null;
+                return (
+                  <li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-2 text-sm">
+                    <div class="min-w-0 [overflow-wrap:anywhere]">
+                      <span>{track.name}</span>
+                      {track.artist && (
+                        <span class="block text-xs text-[#cbc2d0]">
+                          {track.artist}
+                        </span>
+                      )}
+                    </div>
+                    {playedAt && Number.isFinite(playedAt.getTime()) && (
+                      <time
+                        class="text-xs text-[#cbc2d0]"
+                        datetime={playedAt.toISOString()}
+                      >
+                        {formatPlayDate.format(playedAt)}
+                      </time>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p class="mt-2 text-sm text-[#cbc2d0]">No recent tracks to show.</p>
+          )
+        }
+      </section>
+
+      <fieldset class="listening-rankings min-w-0 border-0 p-0">
+        <legend class="sr-only">Top artists ranking period</legend>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-semibold">Top artists</h3>
+          <div class="flex flex-wrap gap-1">
+            {
+              artistPeriods.map(({ id }) => (
+                <label class="cursor-pointer">
+                  <input
+                    type="radio"
+                    class="peer sr-only"
+                    name="listening-period"
+                    value={id}
+                    checked={id === "7"}
+                  />
+                  <span class="block rounded-full px-2 py-1 text-xs text-[#cbc2d0] peer-checked:bg-[#302c45] peer-checked:text-[#e5e4ff] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#c6cbff]">
+                    {id} days
+                  </span>
+                </label>
+              ))
+            }
+          </div>
+        </div>
+        {
+          artistPeriods.map(({ id, artists }) => (
+            <div class="listening-ranking-period mt-2" data-period={id}>
+              {artists.length ? (
+                <ol class="list-none divide-y divide-white/15 p-0">
+                  {artists.map((artist, index) => (
+                    <li class="grid grid-cols-[1em_minmax(0,1fr)_auto] items-center gap-2 py-2 text-sm">
+                      <span class="text-xs text-[#cbc2d0]" aria-hidden="true">
+                        {index + 1}
+                      </span>
+                      <span class="[overflow-wrap:anywhere]">
+                        {artist.name}
+                      </span>
+                      {artist.playcount && (
+                        <span class="text-xs text-[#cbc2d0] tabular-nums">
+                          {artist.playcount}{" "}
+                          {String(artist.playcount) === "1" ? "play" : "plays"}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p class="text-sm text-[#cbc2d0]">
+                  No artist rankings to show.
+                </p>
+              )}
+            </div>
+          ))
+        }
+      </fieldset>
+    </div>
+
+    <footer
+      class="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-3 text-xs"
+    >
+      <small class="text-[inherit] text-[#d5c8df]"
+        >Desktop listening only*</small
+      >
+      <a
+        class="text-[#c6cbff] underline-offset-4 hover:underline"
+        href={musicProfile.lastfmUrl}
+        target="_blank"
+        rel="noreferrer"
+      >
+        View on Last.fm <span aria-hidden="true">↗</span>
+      </a>
+    </footer>
   </section>
 </PortfolioDialog>
+
+<style>
+  .listening-rankings:has(input[value="7"]:checked) [data-period="30"],
+  .listening-rankings:has(input[value="30"]:checked) [data-period="7"] {
+    display: none;
+  }
+</style>
