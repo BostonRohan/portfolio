@@ -86,6 +86,11 @@ const fitness = isFitnessSample
       topTypes: ["Strength Training"],
       totalWorkoutSeconds: 189000,
       workoutsWithDuration: 84,
+      longestWorkout: {
+        workoutType: "Outdoor Run",
+        seconds: 5100,
+        completedAt: Date.parse("2026-11-15T16:00:00Z") / 1000,
+      },
       timeByType: [
         { workoutType: "Strength Training", seconds: 108000 },
         { workoutType: "Outdoor Run", seconds: 54000 },
@@ -118,13 +123,14 @@ const fitnessRings =
         },
       ]
     : timeByType;
+const fitnessDate = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  timeZone: "America/New_York",
+});
 const fitnessCoverage =
   fitness?.firstDay != null && fitness.lastDay != null
-    ? new Intl.DateTimeFormat("en-US", {
-        month: "short",
-        day: "numeric",
-        timeZone: "America/New_York",
-      }).formatRange(fitness.firstDay * 1000, fitness.lastDay * 1000)
+    ? fitnessDate.formatRange(fitness.firstDay * 1000, fitness.lastDay * 1000)
     : null;
 
 const { initialIndex = 0 } = Astro.props;
@@ -546,6 +552,24 @@ const isLast = initialIndex === chapters.length - 1;
                         </dt>
                         <dd>{fitness.topTypes.join(", ")}</dd>
                       </div>
+                      {fitness.longestWorkout && (
+                        <div class="fitness-longest">
+                          <dt>Longest recorded workout</dt>
+                          <dd>
+                            <strong>
+                              {formatWorkoutTime(
+                                fitness.longestWorkout.seconds,
+                              )}
+                            </strong>
+                            <span>
+                              {fitness.longestWorkout.workoutType} ·{" "}
+                              {fitnessDate.format(
+                                fitness.longestWorkout.completedAt * 1000,
+                              )}
+                            </span>
+                          </dd>
+                        </div>
+                      )}
                     </dl>
                     <span class="slide-footnote">
                       {isFitnessSample

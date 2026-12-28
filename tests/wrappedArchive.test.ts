@@ -53,6 +53,11 @@ describe("Drizzle archive against real in-memory SQLite", () => {
         topTypes: ["Run"],
         totalWorkoutSeconds: 4800,
         workoutsWithDuration: 2,
+        longestWorkout: {
+          workoutType: "Run",
+          seconds: 4200,
+          completedAt: Date.parse("2026-01-01T05:00:00Z") / 1000,
+        },
         timeByType: [{ workoutType: "Run", seconds: 4800 }],
         lastDay: Date.parse("2027-01-01T04:59:59Z") / 1000,
         firstDay: Date.parse("2026-01-01T05:00:00Z") / 1000,

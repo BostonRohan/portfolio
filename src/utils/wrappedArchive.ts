@@ -236,6 +236,12 @@ function workoutDurationSeconds(duration: string): number {
     : 0;
 }
 
+interface RecordedWorkout {
+  workoutType: string;
+  seconds: number;
+  completedAt: number;
+}
+
 export async function getWrappedPreviewActivity(): Promise<{
   films: { title: string; imageUrl: string | null }[];
   filmWatchCount: number;
@@ -245,6 +251,7 @@ export async function getWrappedPreviewActivity(): Promise<{
     topTypes: string[];
     totalWorkoutSeconds: number;
     workoutsWithDuration: number;
+    longestWorkout: RecordedWorkout | null;
     timeByType: { workoutType: string; seconds: number }[];
     firstDay: number | null;
     lastDay: number | null;
@@ -288,7 +295,7 @@ export async function getWrappedPreviewActivity(): Promise<{
             lt(completedAt, Date.parse(nextYear + "T05:00:00Z") / 1000),
           ),
         )
-        .orderBy(completedAt),
+        .orderBy(completedAt, schema.workouts.id),
     ]);
 
     const dayFormatter = new Intl.DateTimeFormat("en-CA", {
@@ -300,6 +307,7 @@ export async function getWrappedPreviewActivity(): Promise<{
     const secondsByType = new Map<string, number>();
     let workoutsWithDuration = 0;
     let totalWorkoutSeconds = 0;
+    let longestWorkout: RecordedWorkout | null = null;
     for (const { workoutType, duration, completedAt } of workouts) {
       workoutDays.add(dayFormatter.format(completedAt * 1000));
       typeCounts.set(workoutType, (typeCounts.get(workoutType) ?? 0) + 1);
@@ -307,6 +315,8 @@ export async function getWrappedPreviewActivity(): Promise<{
       if (seconds > 0) {
         workoutsWithDuration += 1;
         totalWorkoutSeconds += seconds;
+        if (!longestWorkout || seconds > longestWorkout.seconds)
+          longestWorkout = { workoutType, seconds, completedAt };
         secondsByType.set(
           workoutType,
           (secondsByType.get(workoutType) ?? 0) + seconds,
@@ -330,6 +340,7 @@ export async function getWrappedPreviewActivity(): Promise<{
         workoutDays: workoutDays.size,
         totalWorkoutSeconds,
         workoutsWithDuration,
+        longestWorkout,
         timeByType,
         topTypes: [...typeCounts]
           .filter(([, count]) => count === highestCount)

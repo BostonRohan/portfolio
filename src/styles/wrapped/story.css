@@ -1123,12 +1123,27 @@ body:has(.wrapped-story) {
   line-height: 1;
 }
 
-.fitness-stats .fitness-top-type {
+.fitness-stats :is(.fitness-top-type, .fitness-longest) {
   grid-column: 1 / -1;
 }
 
 .fitness-top-type dd {
   font-size: clamp(1.1rem, 2vw, 1.5rem);
+}
+
+.fitness-stats .fitness-longest dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.fitness-longest strong {
+  font-size: clamp(1.1rem, 2vw, 1.5rem);
+  font-weight: 500;
 }
 
 .slide-fitness .slide-footnote {
