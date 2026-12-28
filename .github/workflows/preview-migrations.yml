@@ -40,11 +40,9 @@ jobs:
       - name: Apply Preview migrations
         env:
           TURSO_WRAPPED_DATABASE_URL: ${{ secrets.TURSO_WRAPPED_DATABASE_URL }}
-          TURSO_MIGRATION_AUTH_TOKEN: ${{ secrets.TURSO_MIGRATION_AUTH_TOKEN }}
+          TURSO_PLATFORM_API_TOKEN: ${{ secrets.TURSO_PLATFORM_API_TOKEN }}
+          TURSO_ORG_SLUG: ${{ vars.TURSO_ORG_SLUG }}
+          TURSO_PREVIEW_DATABASE_NAME: ${{ vars.TURSO_PREVIEW_DATABASE_NAME }}
         run: |
-          if [[ "$TURSO_WRAPPED_DATABASE_URL" != libsql://* || -z "$TURSO_MIGRATION_AUTH_TOKEN" ]]; then
-            echo "::error::Set the Preview Turso database URL and migration token in the preview-migrations environment."
-            exit 1
-          fi
-          node scripts/turso/migrate.mjs --safe-errors
+          node scripts/turso/migrate-production.mjs --preview
           printf 'Preview migrations succeeded for `%s`.\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

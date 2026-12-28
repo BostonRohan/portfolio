@@ -41,17 +41,21 @@ test database.
 ## Preview migrations
 
 Use a dedicated Turso database for Vercel Preview. Create a GitHub environment
-named `preview-migrations` and add these environment secrets:
+named `preview-migrations` and set these environment settings:
 
-- `TURSO_WRAPPED_DATABASE_URL` for the Preview database.
-- `TURSO_MIGRATION_AUTH_TOKEN` scoped to that database with the migration
-  permissions used in `migrate-production.mjs`. Renew the token before running
-  the workflow if it has expired.
+- Secrets `TURSO_WRAPPED_DATABASE_URL` and `TURSO_PLATFORM_API_TOKEN`. Scope the
+  platform token to the dedicated Preview Turso group with only `db:mint-token`.
+- Variables `TURSO_ORG_SLUG` and `TURSO_PREVIEW_DATABASE_NAME` for the Preview
+  database. Use a Preview group separate from Production.
+
+Each run mints a 30-minute SQL token for the Preview database with the permissions
+specified in `migrate-production.mjs`.
 
 Keep the Preview database URL and runtime token in Vercel. Set
 `TURSO_MIGRATIONS_MANAGED_EXTERNALLY=1` for Preview and keep the Preview
-migration token in GitHub. The workflow must first exist on the default branch
-to accept manual dispatches.
+platform token in GitHub. The workflow must first exist on the default branch
+to accept manual dispatches. Bring those workflow changes into the branch
+you plan to migrate before dispatching it.
 
 When a branch changes the schema, open **Actions → Preview migrations → Run
 workflow**, select that branch, and wait for success. The summary identifies
