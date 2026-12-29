@@ -13,6 +13,7 @@ concurrency:
 jobs:
   migrate:
     name: Apply Preview database migrations
+    # Configure environment protection before adding the platform token.
     environment: preview-migrations
     runs-on: ubuntu-latest
     timeout-minutes: 15

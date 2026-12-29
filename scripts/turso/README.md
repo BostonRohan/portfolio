@@ -40,8 +40,19 @@ test database.
 
 ## Preview migrations
 
-Use a dedicated Turso database for Vercel Preview. Create a GitHub environment
-named `preview-migrations` and set these environment settings:
+Use a dedicated Turso database for Vercel Preview. In GitHub **Settings →
+Environments**, create `preview-migrations`. Before adding credentials,
+configure **Required reviewers**, enable **Prevent self-review**, and disable
+administrator bypass. Review the exact commit selected by each run, including
+its workflow and migration scripts, before approving access to the platform
+token.
+
+If your GitHub plan does not offer required reviewers, restrict the environment
+to a protected branch that requires review before changes can land. Bring
+migration changes into that branch before running the workflow. Only add the
+platform token after an approval or protected-branch policy is in place.
+
+Under the same environment, configure:
 
 - Secrets `TURSO_WRAPPED_DATABASE_URL` and `TURSO_PLATFORM_API_TOKEN`. Scope the
   platform token to the dedicated Preview Turso group with only `db:mint-token`.
