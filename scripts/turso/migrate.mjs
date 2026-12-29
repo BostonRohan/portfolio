@@ -108,7 +108,8 @@ if (isBuild && (!VERCEL || VERCEL_ENV === "development")) {
     console.info("[turso] Drizzle migrations applied");
   } catch (error) {
     if (!useSafeErrors) throw error;
-    process.exitCode = safeMigrationExitCode(error, fallbackCode);
+    const exitCode = safeMigrationExitCode(error, fallbackCode);
+    process.exitCode = fallbackCode === 23 && exitCode === 20 ? 27 : exitCode;
   } finally {
     client?.close();
   }

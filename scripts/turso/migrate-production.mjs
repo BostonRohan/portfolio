@@ -42,14 +42,6 @@ const response = await fetch(endpoint, {
   },
   body: JSON.stringify({
     fine_grained_permissions: [
-      ...(isPreview
-        ? [
-            {
-              t: ["wrapped_yearbook_signatures"],
-              a: ["schema_add", "data_read"],
-            },
-          ]
-        : []),
       {
         t: ["__drizzle_migrations"],
         a: ["schema_add", "data_read", "data_add"],
@@ -94,7 +86,14 @@ const migration = spawnSync(
 );
 if (migration.status !== 0) {
   const diagnostics = new Map([
-    [20, "Turso rejected the migration credential or SQL permissions."],
+    [
+      20,
+      "Turso accepted the connection check but denied SQL during the Drizzle migration. Check the minted token's schema and migration journal grants.",
+    ],
+    [
+      27,
+      `Turso rejected the minted token before Drizzle ran. Verify the GitHub database URL points to ${database} in the configured Turso organization.`,
+    ],
     [
       21,
       "The migration hit a database constraint. Check the existing Wrapped schema and data.",
