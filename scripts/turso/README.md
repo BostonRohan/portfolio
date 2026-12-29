@@ -42,10 +42,12 @@ test database.
 
 Use a dedicated Turso database for Vercel Preview. In GitHub **Settings →
 Environments**, create `preview-migrations`. Before adding credentials,
-configure **Required reviewers**, enable **Prevent self-review**, and disable
-administrator bypass. Review the exact commit selected by each run, including
-its workflow and migration scripts, before approving access to the platform
-token.
+configure **Required reviewers** and disable administrator bypass. If you
+are the sole reviewer, add only your account and leave **Prevent self-review**
+off so you can approve runs you start. If another trusted reviewer is
+available and you want independent approval, enable **Prevent self-review**.
+Review the exact commit selected by each run, including its workflow and
+migration scripts, before approving access to the platform token.
 
 If your GitHub plan does not offer required reviewers, restrict the environment
 to a protected branch that requires review before changes can land. Bring
