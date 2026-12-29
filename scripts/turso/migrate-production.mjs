@@ -4,20 +4,32 @@ import { fileURLToPath } from "node:url";
 const { TURSO_PLATFORM_API_TOKEN, TURSO_ORG_SLUG, TURSO_WRAPPED_DATABASE_URL } =
   process.env;
 
+const isPreview = process.argv.includes("--preview");
+const productionDatabase = "portfolio-wrapped";
+const database = isPreview
+  ? process.env.TURSO_PREVIEW_DATABASE_NAME
+  : productionDatabase;
+const target = isPreview ? "Preview" : "production";
+
+if (isPreview && (!database || database === productionDatabase)) {
+  throw new Error(
+    "Set TURSO_PREVIEW_DATABASE_NAME to the dedicated Preview database name.",
+  );
+}
+
 if (
   !TURSO_PLATFORM_API_TOKEN ||
   !TURSO_ORG_SLUG ||
   !TURSO_WRAPPED_DATABASE_URL?.startsWith("libsql://")
 ) {
   throw new Error(
-    "Configure the Turso platform token, organization slug, and production libsql URL in GitHub.",
+    `Configure the Turso platform token, organization slug, and ${target} libsql URL in GitHub.`,
   );
 }
 
-const database = "portfolio-wrapped";
 const org = encodeURIComponent(TURSO_ORG_SLUG);
 const endpoint = new URL(
-  `https://api.turso.tech/v1/organizations/${org}/databases/${database}/auth/tokens`,
+  `https://api.turso.tech/v1/organizations/${org}/databases/${encodeURIComponent(database)}/auth/tokens`,
 );
 endpoint.searchParams.set("expiration", "30m");
 
@@ -30,6 +42,14 @@ const response = await fetch(endpoint, {
   },
   body: JSON.stringify({
     fine_grained_permissions: [
+      ...(isPreview
+        ? [
+            {
+              t: ["wrapped_yearbook_signatures"],
+              a: ["schema_add", "data_read"],
+            },
+          ]
+        : []),
       {
         t: ["__drizzle_migrations"],
         a: ["schema_add", "data_read", "data_add"],
@@ -77,15 +97,15 @@ if (migration.status !== 0) {
     ],
     [
       22,
-      "The migration could not connect to the Wrapped database. Check the production URL and network access.",
+      "The migration could not connect to the Wrapped database. Check the database URL and network access.",
     ],
     [
       23,
-      "The minted token could not complete a read-only connection check. Verify the GitHub database URL targets portfolio-wrapped.",
+      `The minted token could not complete a read-only connection check. Verify the GitHub database URL targets ${database}.`,
     ],
     [
       24,
-      "The production migration could not initialize the database client. Verify the format of the GitHub database URL.",
+      "The migration could not initialize the database client. Verify the format of the GitHub database URL.",
     ],
     [
       25,
@@ -98,6 +118,6 @@ if (migration.status !== 0) {
   ]);
   throw new Error(
     diagnostics.get(migration.status) ??
-      "Turso issued a token, but Drizzle could not complete the production migration. Check the production database configuration and schema.",
+      "Turso issued a token, but Drizzle could not complete the production migration. Check the database configuration and schema.",
   );
 }
