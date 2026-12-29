@@ -42,6 +42,8 @@ const response = await fetch(endpoint, {
   },
   body: JSON.stringify({
     fine_grained_permissions: [
+      // SQLite creates this internal table for the first AUTOINCREMENT column.
+      ...(isPreview ? [{ t: ["sqlite_sequence"], a: ["schema_add"] }] : []),
       {
         t: ["__drizzle_migrations"],
         a: ["schema_add", "data_read", "data_add"],
