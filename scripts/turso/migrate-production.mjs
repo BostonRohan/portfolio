@@ -48,7 +48,8 @@ const response = await fetch(endpoint, {
       },
       {
         t: ["wrapped_ai_days", "wrapped_fitness_days"],
-        a: ["schema_add"],
+        // SQLite reads primary-key columns when creating their implicit indexes.
+        a: isPreview ? ["schema_add", "data_read"] : ["schema_add"],
       },
       {
         t: [
