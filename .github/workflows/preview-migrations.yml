@@ -1,0 +1,49 @@
+name: Preview migrations
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Apply Preview database migrations
+    # Configure environment protection before adding the platform token.
+    environment: preview-migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out selected commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          run_install: false
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply Preview migrations
+        env:
+          TURSO_WRAPPED_DATABASE_URL: ${{ secrets.TURSO_WRAPPED_DATABASE_URL }}
+          TURSO_PLATFORM_API_TOKEN: ${{ secrets.TURSO_PLATFORM_API_TOKEN }}
+          TURSO_ORG_SLUG: ${{ vars.TURSO_ORG_SLUG }}
+          TURSO_PREVIEW_DATABASE_NAME: ${{ vars.TURSO_PREVIEW_DATABASE_NAME }}
+        run: |
+          node scripts/turso/migrate-production.mjs --preview
+          printf 'Preview migrations succeeded for `%s`.\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

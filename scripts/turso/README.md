@@ -43,6 +43,45 @@ previews without a database skip migrations. If a preview applies migrations
 during its build, it requires a separate `TURSO_MIGRATION_AUTH_TOKEN` for its
 test database.
 
+## Preview migrations
+
+Use a dedicated Turso database for Vercel Preview. In GitHub **Settings →
+Environments**, create `preview-migrations`. Before adding credentials,
+configure **Required reviewers** and disable administrator bypass. If you
+are the sole reviewer, add only your account and leave **Prevent self-review**
+off so you can approve runs you start. If another trusted reviewer is
+available and you want independent approval, enable **Prevent self-review**.
+Review the exact commit selected by each run, including its workflow and
+migration scripts, before approving access to the platform token.
+
+If your GitHub plan does not offer required reviewers, restrict the environment
+to a protected branch that requires review before changes can land. Bring
+migration changes into that branch before running the workflow. Only add the
+platform token after an approval or protected-branch policy is in place.
+
+Under the same environment, configure:
+
+- Secrets `TURSO_WRAPPED_DATABASE_URL` and `TURSO_PLATFORM_API_TOKEN`. Scope the
+  platform token to the dedicated Preview Turso group with only `db:mint-token`.
+- Variables `TURSO_ORG_SLUG` and `TURSO_PREVIEW_DATABASE_NAME` for the Preview
+  database. Use a Preview group separate from Production.
+
+Each run mints a 30-minute SQL token for the Preview database with the permissions
+specified in `migrate-production.mjs`.
+
+Keep the Preview database URL and runtime token in Vercel. Set
+`TURSO_MIGRATIONS_MANAGED_EXTERNALLY=1` for Preview and keep the Preview
+platform token in GitHub. The workflow must first exist on the default branch
+to accept manual dispatches. Bring those workflow changes into the branch
+you plan to migrate before dispatching it.
+
+When a branch changes the schema, open **Actions → Preview migrations → Run
+workflow**, select that branch, and wait for success. The summary identifies
+the migrated commit. Redeploy that commit in Vercel Preview afterward. Vercel
+can still deploy automatically on push, so a Preview deployment may arrive
+before its migration. Keep migrations compatible with other previews that use
+the same database.
+
 ## Production releases
 
 1. In GitHub **Settings → Environments**, create `production-migrations` and
