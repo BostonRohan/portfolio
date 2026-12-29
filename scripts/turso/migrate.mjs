@@ -89,6 +89,7 @@ if (isBuild && (!VERCEL || VERCEL_ENV === "development")) {
   }
   let client;
   let fallbackCode = 24;
+  let phase = "migration journal";
   try {
     client = createClient({
       url,
@@ -100,6 +101,13 @@ if (isBuild && (!VERCEL || VERCEL_ENV === "development")) {
       await client.execute("SELECT 1");
     }
     fallbackCode = 26;
+    if (useSafeErrors && !isLocalFile) {
+      const runBatch = client.migrate.bind(client);
+      client.migrate = (statements) => {
+        phase = "migration batch";
+        return runBatch(statements);
+      };
+    }
     await migrate(drizzle(client), {
       migrationsFolder: fileURLToPath(
         new URL("../../drizzle/", import.meta.url),
@@ -109,6 +117,14 @@ if (isBuild && (!VERCEL || VERCEL_ENV === "development")) {
   } catch (error) {
     if (!useSafeErrors) throw error;
     const exitCode = safeMigrationExitCode(error, fallbackCode);
+    if (fallbackCode === 26 && exitCode === 20) {
+      const index = error?.statementIndex;
+      console.info(
+        Number.isSafeInteger(index) && index >= 0
+          ? `${phase}, statement ${index + 1}`
+          : phase,
+      );
+    }
     process.exitCode = fallbackCode === 23 && exitCode === 20 ? 27 : exitCode;
   } finally {
     client?.close();

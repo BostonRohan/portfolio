@@ -82,13 +82,20 @@ delete env.TURSO_PLATFORM_API_TOKEN;
 const migration = spawnSync(
   process.execPath,
   [fileURLToPath(new URL("./migrate.mjs", import.meta.url)), "--safe-errors"],
-  { env, stdio: "ignore" },
+  { env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
 );
 if (migration.status !== 0) {
+  const stage = migration.stdout?.trim() ?? "";
+  const deniedStage =
+    /^(migration journal|migration batch(?:, statement [1-9][0-9]*)?)$/.test(
+      stage,
+    )
+      ? ` (${stage})`
+      : "";
   const diagnostics = new Map([
     [
       20,
-      "Turso accepted the connection check but denied SQL during the Drizzle migration. Check the minted token's schema and migration journal grants.",
+      `Turso denied SQL during the Drizzle migration${deniedStage}. Check the minted token's schema and migration journal grants.`,
     ],
     [
       27,
